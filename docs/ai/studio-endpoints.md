@@ -62,10 +62,10 @@ video job peaks at 21 GB. Recommended limits:
   "slow", not "down".
 
 **(e) Where does ffmpeg run?** Not in the hub container (Debian bookworm,
-no ffmpeg). The Studio has no system ffmpeg, but the video tool's Python
-environment bundles ffmpeg 7.1 (imageio-ffmpeg) with `libx265`,
-`hevc_videotoolbox` and `aac`, which is everything the recap needs (HEVC +
-AAC for the Pi). **Decision: video assembly happens on the Studio, inside
+no ffmpeg). The Studio has Homebrew's ffmpeg 9.1 (in `/opt/homebrew/bin`,
+which is not on a non-interactive shell's PATH, so the service should use
+the full path) with `libx265`, `hevc_videotoolbox` and `aac`, which is
+everything the recap needs (HEVC + AAC for the Pi). **Decision: video assembly happens on the Studio, inside
 the media service**, so the hub image stays small and arch-neutral.
 Wan 2.2 writes H.264, so the service re-encodes anything meant for the Pi
 to HEVC.
