@@ -49,7 +49,8 @@ export const EXPORT_TABLES = [
  * App tables deliberately left out of exports: `events` is a calendar sync cache, and
  * `notes` are short-lived sticky notes, `art_archive` and `saved_drawings` are large unfinished kid drawings (the nightly backup of the database keeps them), and `routine_progress` is per-day state that resets itself each morning,, `api_tokens` are
  * device credentials that stay on this server (re-create them after a restore), and `sitter_sessions`
- * (and their `sitter_checkins`) are one-evening handovers with PIN hashes.
+ * (and their `sitter_checkins`) are one-evening handovers with PIN hashes. `ai_jobs` is the AI
+ * work queue and `ai_assets` points at generated files that are not exported (hub-rv0.7).
  */
 export const EXCLUDED_TABLES = [
 	'events',
@@ -59,7 +60,9 @@ export const EXCLUDED_TABLES = [
 	'art_archive',
 	'saved_drawings',
 	'sitter_sessions',
-	'sitter_checkins'
+	'sitter_checkins',
+	'ai_jobs',
+	'ai_assets'
 ] as const;
 
 /** Settings keys that stay local to this server: kept on import, never exported. */
