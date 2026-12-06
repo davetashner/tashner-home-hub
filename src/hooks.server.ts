@@ -13,6 +13,7 @@ import { startWeatherScheduler } from '#lib/server/weather.js';
 import { startSportsScheduler } from '#lib/server/sports.js';
 import { startLanMonitor } from '#lib/server/lan-monitor.js';
 import { startAiMonitor } from '#lib/server/ai/gateway.js';
+import { startAiQueue } from '#lib/server/ai/queue.js';
 // Side-effect imports register the real calendar providers before the first scheduled sync.
 import '#lib/server/calendar/ics.js';
 import '#lib/server/calendar/google.js';
@@ -67,4 +68,5 @@ export function init(): void {
 	trackJob(startPhotoScanner());
 	trackJob(startMotionWake());
 	trackJob(startAiMonitor());
+	trackJob(startAiQueue());
 }
