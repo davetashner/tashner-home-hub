@@ -204,6 +204,12 @@
 			line: 'Where home is, for the forecast on the home screen.'
 		},
 		{
+			href: resolve('/(app)/settings/ai'),
+			emoji: '🤖',
+			title: 'AI helpers',
+			line: 'Models on the Mac Studio: what is working, and which helpers are on.'
+		},
+		{
 			href: resolve('/(app)/settings/network'),
 			emoji: '📶',
 			title: 'Network',
