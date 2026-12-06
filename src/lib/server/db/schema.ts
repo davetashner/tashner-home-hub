@@ -10,7 +10,15 @@
  * - Star balance is NEVER stored; it is computed from `star_transactions`.
  */
 import { sql } from 'drizzle-orm';
-import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+	blob,
+	index,
+	integer,
+	real,
+	sqliteTable,
+	text,
+	uniqueIndex
+} from 'drizzle-orm/sqlite-core';
 
 const id = () => text('id').primaryKey();
 const createdAt = () =>
@@ -568,4 +576,65 @@ export const practiceLogs = sqliteTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('practice_logs_member_date_idx').on(t.memberId, t.date)]
+);
+
+/**
+ * Local-AI work queue (hub-rv0.7). Features submit jobs through their own domain functions; a
+ * worker runs them on the Mac Studio. Scheduling rules: `src/lib/server/domain/ai-queue.ts`.
+ * `input` is the feature's JSON; `asset_ids` a JSON array of `ai_assets` ids. `queued_at` is reset
+ * on retry so expiry counts from then. `offline_retries`/`not_before` back off while the Studio is
+ * down without using up `attempts`.
+ */
+export const AI_JOB_PRIORITIES = ['interactive', 'routine', 'nightly'] as const;
+export const AI_JOB_STATUSES = [
+	'queued',
+	'running',
+	'succeeded',
+	'failed',
+	'cancelled',
+	'expired'
+] as const;
+export const aiJobs = sqliteTable(
+	'ai_jobs',
+	{
+		id: id(),
+		feature: text('feature').notNull(),
+		modality: text('modality').notNull(),
+		priority: text('priority', { enum: AI_JOB_PRIORITIES }).notNull(),
+		status: text('status', { enum: AI_JOB_STATUSES }).notNull().default('queued'),
+		input: text('input').notNull(),
+		assetIds: text('asset_ids'),
+		progress: real('progress'),
+		attempts: integer('attempts').notNull().default(0),
+		offlineRetries: integer('offline_retries').notNull().default(0),
+		notBefore: ms('not_before'),
+		errorCode: text('error_code'),
+		requestedBy: text('requested_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+		queuedAt: ms('queued_at').notNull(),
+		startedAt: ms('started_at'),
+		finishedAt: ms('finished_at')
+	},
+	(t) => [index('ai_jobs_status_idx').on(t.status, t.priority, t.queuedAt)]
+);
+
+/**
+ * A file a job produced, stored under DATA_DIR at `path` and deduplicated by `sha256`.
+ * `referenced_by` names what keeps it (e.g. `avatar:<member id>`); kept files are never cleaned up.
+ * The files can be regenerated and are not in the backup; these rows are.
+ */
+export const aiAssets = sqliteTable(
+	'ai_assets',
+	{
+		id: id(),
+		jobId: text('job_id').references(() => aiJobs.id, { onDelete: 'set null' }),
+		kind: text('kind').notNull(),
+		mime: text('mime').notNull(),
+		path: text('path').notNull(),
+		bytes: integer('bytes').notNull(),
+		sha256: text('sha256').notNull(),
+		referencedBy: text('referenced_by'),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('ai_assets_sha256_idx').on(t.sha256)]
 );

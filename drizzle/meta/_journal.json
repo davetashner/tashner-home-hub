@@ -162,6 +162,13 @@
 			"when": 1795004402050,
 			"tag": "20261118122002_maintenance_tasks",
 			"breakpoints": true
+		},
+		{
+			"idx": 23,
+			"version": "6",
+			"when": 1796578857832,
+			"tag": "20261206174057_ai_queue",
+			"breakpoints": true
 		}
 	]
 }
