@@ -8,7 +8,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Cron } from 'croner';
-import { eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
+import type { AiJobView } from '#lib/domain/ai-job.js';
 import { getDb, type Db } from '#lib/server/db/index.js';
 import { aiAssets, aiJobs, settings } from '#lib/server/db/schema.js';
 import type { Modality } from '#lib/server/domain/ai-config.js';
@@ -88,6 +89,37 @@ const toQueueJob = (r: JobRow): QueueJob => ({
 	attempts: r.attempts,
 	offlineRetries: r.offlineRetries,
 	notBefore: r.notBefore
+});
+
+const toView = (r: JobRow): AiJobView => ({
+	id: r.id,
+	feature: r.feature,
+	status: r.status,
+	progress: r.progress,
+	assetIds: JSON.parse(r.assetIds ?? '[]') as string[],
+	errorCode: r.errorCode
+});
+
+export interface QueueSummaryJob extends AiJobView {
+	modality: string;
+	priority: JobPriority;
+	queuedAt: number;
+	/** Run time in ms once finished, else null. */
+	durationMs: number | null;
+}
+
+export interface QueueSummary {
+	running: QueueSummaryJob[];
+	queued: Record<JobPriority, number>;
+	recent: QueueSummaryJob[];
+}
+
+const toSummaryJob = (r: JobRow): QueueSummaryJob => ({
+	...toView(r),
+	modality: r.modality,
+	priority: r.priority,
+	queuedAt: r.queuedAt,
+	durationMs: r.startedAt !== null && r.finishedAt !== null ? r.finishedAt - r.startedAt : null
 });
 
 export function createAiQueue(deps: AiQueueDeps = {}) {
@@ -233,6 +265,41 @@ export function createAiQueue(deps: AiQueueDeps = {}) {
 			announce(id);
 			queueMicrotask(() => wake?.());
 			return id;
+		},
+
+		/** What a screen may see about one job, or null when there is no such job. */
+		view(id: string): AiJobView | null {
+			const row = db().select().from(aiJobs).where(eq(aiJobs.id, id)).get();
+			return row ? toView(row) : null;
+		},
+
+		/** For Settings > AI: what is running, how many wait per priority, the last `limit` jobs. */
+		summary(limit = 20): QueueSummary {
+			const active = activeRows();
+			const queued: Record<JobPriority, number> = { interactive: 0, routine: 0, nightly: 0 };
+			for (const r of active) if (r.status === 'queued') queued[r.priority]++;
+			const recent = db()
+				.select()
+				.from(aiJobs)
+				.where(inArray(aiJobs.status, ['succeeded', 'failed', 'cancelled', 'expired']))
+				.orderBy(desc(aiJobs.finishedAt), desc(aiJobs.queuedAt))
+				.limit(limit)
+				.all();
+			return {
+				running: active.filter((r) => r.status === 'running').map(toSummaryJob),
+				queued,
+				recent: recent.map(toSummaryJob)
+			};
+		},
+
+		/** An asset's file location and type, or null. */
+		asset(id: string): { file: string; mime: string; bytes: number; sha256: string } | null {
+			const row = db().select().from(aiAssets).where(eq(aiAssets.id, id)).get();
+			if (!row) return null;
+			const file = join(dataDir, row.path);
+			return existsSync(file)
+				? { file, mime: row.mime, bytes: row.bytes, sha256: row.sha256 }
+				: null;
 		},
 
 		/** Cancels a queued or running job. A running job's result is thrown away. */

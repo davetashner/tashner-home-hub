@@ -10,6 +10,8 @@ The hub backs up its SQLite database itself (NFR-7). It never copies the live fi
 - A failed backup is logged (`[backup] failed: ...`) and never stops the hub.
 - Disable with `HUB_BACKUPS=off` in `.env`.
 
+Generated AI files (`${HUB_DATA_DIR}/ai/`, hub-rv0.7) are not in the backup: they can be made again. The `ai_jobs` and `ai_assets` rows are, because they live in the database. After a restore without that folder, a missing file returns 404 and its feature makes it again or shows its non-AI fallback.
+
 Adults can check status or run one now: `GET /api/backups` (list and last result), `POST /api/backups` (run now).
 
 ## Second layer
