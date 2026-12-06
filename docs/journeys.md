@@ -305,5 +305,6 @@ The full journey run on every device, with videos, happens only on release PRs (
 | J20.3 | Get told when a device drops off, and name a device the hub hasn't seen before. | built | wall | `network` |
 | **J21** | **Local AI helpers on the Mac Studio** (Parent on a phone or iPad) | | | |
 | J21.1 | A grown-up sees which Studio models are working, tests one, and turns the household AI switch on; with AI not set up, the page says how to set it up. | built | wall | `ai-settings`. Simulated: The Studio is mocked API responses in the tests |
+| J21.2 | A grown-up sees the AI work queue (what is running, what waits and why, recent jobs with outcome and error), cancels a waiting job and retries a failed one, including while the Studio is offline. | built | wall | `ai-queue`. Simulated: The queue and the Studio are mocked API responses in the tests |
 
 <!-- journeys:end -->
