@@ -67,6 +67,7 @@ export interface AiQueueDeps {
 }
 
 const SETTINGS_KEY = 'ai.queue';
+const RANK: Record<JobPriority, number> = { interactive: 0, routine: 1, nightly: 2 };
 const TICK_MS = 15_000;
 
 export function readQueueSettings(db: Db): QueueSettings {
@@ -110,6 +111,8 @@ export interface QueueSummaryJob extends AiJobView {
 
 export interface QueueSummary {
 	running: QueueSummaryJob[];
+	/** Waiting jobs in the order they will start (up to the limit). */
+	waiting: QueueSummaryJob[];
 	queued: Record<JobPriority, number>;
 	recent: QueueSummaryJob[];
 }
@@ -287,6 +290,11 @@ export function createAiQueue(deps: AiQueueDeps = {}) {
 				.all();
 			return {
 				running: active.filter((r) => r.status === 'running').map(toSummaryJob),
+				waiting: active
+					.filter((r) => r.status === 'queued')
+					.sort((a, b) => RANK[a.priority] - RANK[b.priority] || a.queuedAt - b.queuedAt)
+					.slice(0, limit)
+					.map(toSummaryJob),
 				queued,
 				recent: recent.map(toSummaryJob)
 			};

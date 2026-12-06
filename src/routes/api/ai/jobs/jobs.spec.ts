@@ -119,6 +119,7 @@ describe('GET /api/ai/queue', () => {
 		const body = await res!.json();
 		expect(body.running.map((j: { id: string }) => j.id)).toEqual(['r']);
 		expect(body.queued).toEqual({ interactive: 2, routine: 0, nightly: 0 });
+		expect(body.waiting.map((j: { id: string }) => j.id)).toEqual(['q', 'f']);
 		expect(body.recent.map((j: { id: string }) => j.id)).toEqual(['c', 's']);
 		expect(body.recent[1]).toMatchObject({ durationMs: 1000, modality: 'text' });
 		expect(body.recent[0].durationMs).toBeNull();

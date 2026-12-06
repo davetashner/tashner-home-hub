@@ -1160,6 +1160,13 @@
 					"status": "built",
 					"beads": ["hub-rv0.6"],
 					"simulated": "The Studio is mocked API responses in the tests"
+				},
+				{
+					"id": "J21.2",
+					"text": "A grown-up sees the AI work queue (what is running, what waits and why, recent jobs with outcome and error), cancels a waiting job and retries a failed one, including while the Studio is offline.",
+					"status": "built",
+					"beads": ["hub-rv0.7.4"],
+					"simulated": "The queue and the Studio are mocked API responses in the tests"
 				}
 			]
 		}

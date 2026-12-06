@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import AiQueuePanel from '#lib/components/ai/AiQueuePanel.svelte';
 
 	type State = 'off' | 'checking' | 'available' | 'unavailable' | 'error';
 	interface ModalityView {
@@ -213,6 +214,11 @@
 				</div>
 			</Card>
 		{/each}
+
+		<AiQueuePanel
+			labels={Object.fromEntries(view.features.map((f) => [f.id, f.label]))}
+			studioDown={view.modalities.find((m) => m.modality === 'text')?.state !== 'available'}
+		/>
 	{/if}
 	{#if message}<p role="alert" class="text-body text-danger">{message}</p>{/if}
 </section>
