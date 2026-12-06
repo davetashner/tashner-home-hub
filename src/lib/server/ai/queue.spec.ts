@@ -137,6 +137,7 @@ describe('running jobs', () => {
 		const g = gate<[]>();
 		q.register('video', () => g.promise);
 		const a = q.enqueue({ feature: 'video', modality: 'video', priority: 'routine', input: 1 });
+		clock += 1;
 		const b = q.enqueue({ feature: 'video', modality: 'video', priority: 'routine', input: 2 });
 		q.tick();
 		q.tick();
