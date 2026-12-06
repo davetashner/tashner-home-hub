@@ -1146,6 +1146,22 @@
 					"status": "built"
 				}
 			]
+		},
+		{
+			"id": "J21",
+			"name": "Local AI helpers on the Mac Studio",
+			"persona": "Parent on a phone or iPad",
+			"critical": false,
+			"devices": ["wall"],
+			"steps": [
+				{
+					"id": "J21.1",
+					"text": "A grown-up sees which Studio models are working, tests one, and turns the household AI switch on; with AI not set up, the page says how to set it up.",
+					"status": "built",
+					"beads": ["hub-rv0.6"],
+					"simulated": "The Studio is mocked API responses in the tests"
+				}
+			]
 		}
 	]
 }
