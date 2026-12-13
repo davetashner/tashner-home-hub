@@ -211,10 +211,11 @@
 		</div>
 		<div class="relative min-h-0 flex-1">
 			{#key attempt}
+				<!-- No `fullscreen`: a game that takes the whole screen hides Back, and the wall has no Esc. -->
 				<iframe
 					title={open.title}
 					src={open.url}
-					allow="autoplay; fullscreen"
+					allow="autoplay"
 					sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms"
 					referrerpolicy="no-referrer"
 					class="size-full border-0 bg-surface"

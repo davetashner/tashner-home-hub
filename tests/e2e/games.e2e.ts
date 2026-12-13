@@ -17,7 +17,11 @@ test('an adult adds a game, it shows on the Games tab, opens in a frame and Back
 		seen.push({ kind: req.resourceType(), referer: req.headers()['referer'] });
 		return route.fulfill({
 			contentType: 'text/html',
-			body: '<!doctype html><title>Space Hop</title><h1 id="g">Space Hop is running</h1>'
+			body:
+				'<!doctype html><title>Space Hop</title><h1 id="g">Space Hop is running</h1>' +
+				'<button id="full" onclick="document.documentElement.requestFullscreen().then(' +
+				"() => (this.textContent = 'full'), () => (this.textContent = 'refused'))" +
+				'">Full screen</button>'
 		});
 	});
 	await signInAsAdult(page, 'e2e-games-adult');
@@ -67,6 +71,11 @@ test('an adult adds a game, it shows on the Games tab, opens in a frame and Back
 			'referrerpolicy',
 			'no-referrer'
 		);
+		// A game may not take the whole screen: that would hide Back, and the wall has no Esc key.
+		const full = page.frameLocator('[data-testid="game-player"] iframe').locator('#full');
+		await full.click();
+		await expect(full).toHaveText('refused');
+		expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
 		await expect.poll(() => seen.map((s) => s.kind)).toContain('fetch');
 		expect(seen.some((s) => s.kind === 'document')).toBe(true);
 		expect(seen.filter((s) => s.referer !== undefined)).toEqual([]);
