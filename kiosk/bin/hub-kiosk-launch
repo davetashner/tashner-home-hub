@@ -26,6 +26,23 @@ done
 case "$HUB_URL" in *\?*) SEP='&' ;; *) SEP='?' ;; esac
 WALL_URL="${HUB_URL}${SEP}display=wall"
 
+# Process isolation for games (hub-i0r7). Chromium puts frames from the same site (registrable
+# domain) in one renderer, so a game the Games tab embeds from a sibling subdomain (game.example.com
+# beside hub.example.com) shares the hub's renderer: when the game leaks or crashes, the whole wall
+# goes white. By default every subdomain of the hub's parent domain gets its own process, so a game
+# can only take down its own frame. Set ISOLATE_ORIGINS in kiosk.conf to a comma-separated list of
+# origins (Chromium's [*.] wildcard allowed) to override, or to "" to turn it off.
+hub_host="${HUB_URL#*://}"
+hub_host="${hub_host%%[/?#]*}"
+hub_host="${hub_host%%:*}"
+default_isolate=""
+case "$hub_host" in
+  *[!0-9.]*.*.*) default_isolate="https://[*.]${hub_host#*.}" ;; # a name with 3+ labels, not an IP
+esac
+ISOLATE_ORIGINS="${ISOLATE_ORIGINS-$default_isolate}"
+ISOLATE_ARGS=()
+[ -n "$ISOLATE_ORIGINS" ] && ISOLATE_ARGS=(--isolate-origins="$ISOLATE_ORIGINS")
+
 # The URL is opened even if the server is down; the app's service worker serves its cache,
 # and hub-kiosk-watchdog reloads the page once the server is reachable again.
 #
@@ -55,4 +72,5 @@ exec "$CHROMIUM" \
   --autoplay-policy=no-user-gesture-required \
   --remote-debugging-port="${DEBUG_PORT:-9222}" \
   --remote-debugging-address=127.0.0.1 \
+  "${ISOLATE_ARGS[@]}" \
   "$WALL_URL"
