@@ -24,6 +24,11 @@ TOUCH_MATRIX=""
 # keyboard (e.g. on a TV): a visible pointer, and Esc minimizes the hub to reach the desktop.
 INPUT="touch"
 
+# Renderer isolation for games (hub-i0r7). Leave unset: when HUB_URL is a name like hub.example.com,
+# every subdomain of example.com runs in its own renderer, so a game embedded from game.example.com
+# cannot take the hub down with it. Set a comma-separated origin list to override, or "" for off.
+#ISOLATE_ORIGINS="https://[*.]example.com"
+
 # Remote debugging port, bound to localhost only. Used by the watchdog.
 DEBUG_PORT="9222"
 

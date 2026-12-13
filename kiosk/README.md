@@ -42,6 +42,7 @@ Provisions a Raspberry Pi 5 as the wall display: Chromium in kiosk mode on labwc
 | `OUTPUT` | `wlr-randr` output name (`HDMI-A-1`) |
 | `RESOLUTION` | `2560x1440` default; `3840x2160` only if the bench test is smooth |
 | `TOUCH_MATRIX` | optional override (six numbers) |
+| `ISOLATE_ORIGINS` | optional. Unset: every subdomain of the hub's parent domain gets its own renderer (`https://[*.]<parent>`), so a game embedded from a sibling subdomain can only crash its own frame, not the whole wall. A comma-separated origin list overrides it; `""` turns it off |
 | `DEBUG_PORT` | DevTools port, localhost only (Chromium 136+ only honours it with a non-default profile dir, which we use) |
 
 ## Rotating
