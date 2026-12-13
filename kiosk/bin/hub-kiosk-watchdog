@@ -9,6 +9,9 @@
 #     the kiosk booted mid-redeploy) and /healthz answers, reopen the URL the same way. The
 #     decision (with exponential backoff, so a hub that keeps erroring is not reload-looped) is
 #     in hub_watchdog_logic.py.
+#  4. If the hub page does not evaluate `1` over DevTools within 10 s on two passes in a row (its
+#     renderer crashed or hangs: the tab and title survive, the wall shows white), reopen the hub in
+#     a new tab; if the new tab stops answering too, restart hub-kiosk.service (hub-iwlh).
 set -uo pipefail
 
 CONF="${HUB_KIOSK_CONF:-/etc/hub-kiosk/kiosk.conf}"
@@ -22,6 +25,7 @@ FAILS_FILE="$STATE_DIR/watchdog-fails"
 MAX_FAILS=3
 LOGIC="${HUB_WATCHDOG_LOGIC:-/usr/local/lib/hub-kiosk/hub_watchdog_logic.py}"
 ERR_STATE_FILE="$STATE_DIR/watchdog-error-page"
+HUNG_STATE_FILE="$STATE_DIR/watchdog-hung-page"
 mkdir -p "$STATE_DIR"
 
 log() { echo "hub-kiosk-watchdog: $*"; }
@@ -82,6 +86,24 @@ if [ -n "$page_id" ] && [ -f "$LOGIC" ]; then
   if [ "$action" = reload ]; then
     log "hub error page ('$page_title') and /healthz answers; reopening $HUB_URL"
     reopen "$page_id"
+    exit 0
   fi
+fi
+
+# Hung or crashed page (hub-iwlh): the tab and title survive a dead renderer, so ask the page to
+# evaluate `1`. Two misses in a row reopen the hub in a fresh tab; if that one hangs too, restart.
+if [ -f "$LOGIC" ]; then
+  verdict=$(python3 "$LOGIC" hung "$HUNG_STATE_FILE" "$BASE" 2>/dev/null || echo ok)
+  case "$verdict" in
+    wait) log "hub page did not answer; checking again next pass" ;;
+    reopen\ *)
+      log "hub page still not answering; reopening $HUB_URL in a new tab"
+      reopen "${verdict#reopen }"
+      ;;
+    restart)
+      log "reopened hub page is not answering either; restarting hub-kiosk.service"
+      systemctl --user restart hub-kiosk.service
+      ;;
+  esac
 fi
 exit 0
