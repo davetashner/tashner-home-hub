@@ -110,7 +110,8 @@ describe('chores API', () => {
 				request: new Request('http://example.com/x', {
 					method: 'POST',
 					headers: { 'idempotency-key': 'k-1' },
-					body: JSON.stringify({ memberId: 'kid', date: '2026-01-05' })
+					// No date: the server uses today, inside the limits for callers without a session.
+					body: JSON.stringify({ memberId: 'kid' })
 				})
 			});
 		const first = await (await replay()).json();
@@ -122,6 +123,52 @@ describe('chores API', () => {
 			.all()
 			.filter((t) => t.refId === first.completion.id);
 		expect(rows).toHaveLength(1);
+	});
+});
+
+describe('chores API completion limits without an adult session', () => {
+	const post = (id: string, body: unknown) => ({
+		params: { id },
+		request: req('POST', body)
+	});
+	const makeChore = async (memberIds: string[]) =>
+		(
+			await call(list.POST, {
+				request: req('POST', { title: 'Guarded job', memberIds, requiresApproval: false })
+			})
+		).json();
+
+	it('refuses a date far in the past or future, but lets an adult backfill', async () => {
+		const chore = await makeChore(['kid']);
+		await expect(
+			anon(completeRoute.POST, post(chore.id, { memberId: 'kid', date: '2020-01-01' }))
+		).rejects.toMatchObject({ status: 400 });
+		await expect(
+			anon(completeRoute.POST, post(chore.id, { memberId: 'kid', date: '2999-01-01' }))
+		).rejects.toMatchObject({ status: 400 });
+		const res = await call(
+			completeRoute.POST,
+			post(chore.id, { memberId: 'kid', date: '2020-01-01' })
+		);
+		expect((await res.json()).created).toBe(true);
+	});
+
+	it('refuses completing a chore for a member it is not assigned to', async () => {
+		getDb()
+			.insert(schema.members)
+			.values({ id: 'kid2', name: 'Test Child 2', role: 'child', color: 'member-2' })
+			.onConflictDoNothing()
+			.run();
+		const chore = await makeChore(['kid']);
+		await expect(
+			anon(completeRoute.POST, post(chore.id, { memberId: 'kid2' }))
+		).rejects.toMatchObject({
+			status: 403
+		});
+		const open = await makeChore([]);
+		expect(
+			(await (await anon(completeRoute.POST, post(open.id, { memberId: 'kid2' }))).json()).created
+		).toBe(true);
 	});
 });
 

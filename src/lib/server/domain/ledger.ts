@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import type { Db } from '../db/index.js';
 import { choreCompletions, chores, members, starTransactions } from '../db/schema.js';
 import { flexOf, flexPeriod } from './flex.js';
+import { addDays } from '#lib/domain/streaks.js';
 
 export type Completion = typeof choreCompletions.$inferSelect;
 export type StarTransaction = typeof starTransactions.$inferSelect;
@@ -71,15 +72,45 @@ export interface CompleteResult {
 	created: boolean;
 }
 
+/** How many days back a completion may be dated by a caller without an adult session. */
+export const COMPLETE_BACKFILL_DAYS = 2;
+
+/**
+ * Rules for completions sent without an adult session (kids, the wall, a sitter): the member must
+ * be one the chore is assigned to (no one assigned = anyone), and the date must be near `today`.
+ * Two days back covers taps queued offline; one day ahead covers a device clock or zone off by
+ * hours. Without these, any LAN device could post the same chore for every past date and farm stars.
+ */
+export function checkCompletionLimits(
+	chore: { memberIds: string },
+	memberId: string,
+	date: string,
+	today: string
+): void {
+	const assigned = JSON.parse(chore.memberIds) as unknown;
+	if (Array.isArray(assigned) && assigned.length > 0 && !assigned.includes(memberId))
+		throw new LedgerError('forbidden', 'That Star Job belongs to someone else');
+	if (date > addDays(today, 1) || date < addDays(today, -COMPLETE_BACKFILL_DAYS))
+		throw new LedgerError('invalid', 'date is too far from today; ask a grown-up');
+}
+
 export function completeChore(
 	db: Db,
-	input: { choreId: string; memberId: string; date: string; now: number }
+	input: {
+		choreId: string;
+		memberId: string;
+		date: string;
+		now: number;
+		/** Set for callers without an adult session: applies `checkCompletionLimits`. */
+		limits?: { today: string };
+	}
 ): CompleteResult {
 	return db.transaction((tx) => {
 		const chore = tx.select().from(chores).where(eq(chores.id, input.choreId)).get();
 		if (!chore || chore.archived) throw new LedgerError('not_found', 'Star Job not found');
 		const member = tx.select().from(members).where(eq(members.id, input.memberId)).get();
 		if (!member) throw new LedgerError('not_found', 'Member not found');
+		if (input.limits) checkCompletionLimits(chore, member.id, input.date, input.limits.today);
 
 		// Once per day; a flexible to-do once per period, whichever day it was done on.
 		const flex = flexOf(chore.schedule, input.date);
