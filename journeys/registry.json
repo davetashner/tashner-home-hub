@@ -133,6 +133,12 @@
 					"id": "J1.16",
 					"text": "See myself on the kid screen even on a day with no chores, and still reach my jar, goals, Shop and Log reading.",
 					"status": "built"
+				},
+				{
+					"id": "J1.17",
+					"text": "Tap any text box on the wall and an on-screen keyboard comes up and types into it.",
+					"status": "built",
+					"devices": ["wall"]
 				}
 			]
 		},

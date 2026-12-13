@@ -9,6 +9,7 @@
 	import { appearanceAt } from '#lib/domain/appearance.js';
 	import { appearanceState } from '#lib/components/shell/appearance-state.svelte.js';
 	import DimOverlay from '#lib/components/shell/DimOverlay.svelte';
+	import WallKeyboard from '#lib/components/shell/WallKeyboard.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
@@ -75,4 +76,7 @@
 
 {@render children()}
 
-{#if wall}<DimOverlay brightness={look.dim} />{/if}
+{#if wall}
+	<DimOverlay brightness={look.dim} />
+	<WallKeyboard />
+{/if}
