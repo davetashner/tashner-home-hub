@@ -22,6 +22,7 @@ import { installShutdownHandlers, trackJob } from '#lib/server/shutdown.js';
 import { readDisplayParam } from '#lib/domain/display-role.js';
 import { setDisplayRole } from '#lib/server/display-role.js';
 import { isRequestAllowed } from '#lib/server/domain/network.js';
+import { SECURITY_HEADERS, isCrossSiteMutation } from '#lib/server/domain/cross-site.js';
 
 const allowPublic = process.env.HUB_ALLOW_PUBLIC === 'true';
 const allowTailscale = process.env.HUB_ALLOW_TAILSCALE === 'true';
@@ -45,14 +46,41 @@ export const handle: Handle = async ({ event, resolve }) => {
 		setDisplayRole(event, display.role);
 		redirect(303, display.location);
 	}
+	// SvelteKit's CSRF check only covers form content types; refuse every other cross-site API write.
+	const headers = event.request.headers;
+	if (
+		isCrossSiteMutation({
+			method: event.request.method,
+			pathname: event.url.pathname,
+			origin: headers.get('origin'),
+			host: headers.get('host'),
+			secFetchSite: headers.get('sec-fetch-site')
+		})
+	) {
+		error(403, 'Forbidden: cross-site request');
+	}
 	event.locals.adult = resolveAdult(event);
 	// Render the right theme on the first paint, so a reload at night never flashes light.
 	const theme = serverTheme();
-	return resolve(event, {
+	const response = await resolve(event, {
 		transformPageChunk: ({ html }) =>
 			html.replace('<html lang="en">', `<html lang="en" data-theme="${theme}">`)
 	});
+	withSecurityHeaders(response);
+	return response;
 };
+
+/** Adds the baseline headers a route has not set itself (e.g. the AI asset route's own CSP). */
+function withSecurityHeaders(response: Response): void {
+	for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+		if (response.headers.has(name)) continue;
+		try {
+			response.headers.set(name, value);
+		} catch {
+			// Immutable headers (a proxied fetch response): leave them as they are.
+		}
+	}
+}
 
 /** Opens the database and applies pending migrations once, at server startup. */
 export function init(): void {
