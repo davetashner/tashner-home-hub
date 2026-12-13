@@ -8,6 +8,7 @@ import {
 	approveCompletion,
 	awardBonus,
 	balances,
+	checkCompletionLimits,
 	completeChore,
 	createChore,
 	history,
@@ -122,6 +123,45 @@ describe('completeChore', () => {
 		);
 		expect(() => done(chore.id)).toThrow(/boom/);
 		expect(db.select().from(schema.choreCompletions).all()).toHaveLength(0);
+	});
+});
+
+describe('checkCompletionLimits', () => {
+	const mine = { memberIds: JSON.stringify(['kid']) };
+	const anyone = { memberIds: '[]' };
+	const check = (chore: { memberIds: string }, memberId: string, date: string) =>
+		code(() => checkCompletionLimits(chore, memberId, date, DAY));
+
+	it('allows the assigned member from two days back to one day ahead', () => {
+		for (const date of ['2026-01-03', '2026-01-04', DAY, '2026-01-06'])
+			expect(check(mine, 'kid', date)).toBe('none');
+	});
+
+	it('refuses dates outside that window', () => {
+		expect(check(mine, 'kid', '2026-01-02')).toBe('invalid');
+		expect(check(mine, 'kid', '2026-01-07')).toBe('invalid');
+	});
+
+	it('refuses a member the chore is not assigned to; no one assigned means anyone', () => {
+		expect(check(mine, 'sib', DAY)).toBe('forbidden');
+		expect(check(anyone, 'sib', DAY)).toBe('none');
+	});
+
+	it('is applied by completeChore only when limits are given', () => {
+		const chore = createChore(db, { title: 'Toys', requiresApproval: false, memberIds: [kid] });
+		const old = '2025-01-01';
+		expect(
+			code(() =>
+				completeChore(db, {
+					choreId: chore.id,
+					memberId: kid,
+					date: old,
+					now: T0,
+					limits: { today: DAY }
+				})
+			)
+		).toBe('invalid');
+		expect(done(chore.id, T0, old).created).toBe(true);
 	});
 });
 
