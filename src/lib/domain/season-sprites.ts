@@ -222,6 +222,66 @@ const christmasday: Sprite[] = [
 	}
 ];
 
+const WINTER = '/seasons/winter';
+
+/**
+ * Generic winter (Dec 26 through February): a snow-dusted evergreen grove, a friendly snowman,
+ * a warm candlelit lantern in the snow, and a snowy owl gliding peacefully across the sky.
+ */
+const winter: Sprite[] = [
+	{
+		id: 'winter-pine-tall',
+		src: `${WINTER}/pine-tall.webp`,
+		motion: 'rest',
+		size: 19,
+		x: { edge: 'right', vmin: 0.5 },
+		y: { edge: 'bottom', pct: 0 },
+		period: 360,
+		delay: 0
+	},
+	{
+		id: 'winter-pine-short',
+		src: `${WINTER}/pine-short.webp`,
+		motion: 'rest',
+		size: 13,
+		x: { edge: 'right', vmin: 9.5 },
+		y: { edge: 'bottom', pct: 0 },
+		period: 310,
+		delay: -100
+	},
+	{
+		id: 'winter-snowman',
+		src: `${WINTER}/snowman.webp`,
+		motion: 'rest',
+		size: 9.5,
+		x: { edge: 'right', vmin: 17.5 },
+		y: { edge: 'bottom', pct: 0.5 },
+		period: 340,
+		delay: -60
+	},
+	{
+		id: 'winter-lantern',
+		src: `${WINTER}/lantern.webp`,
+		motion: 'rest',
+		size: 7.5,
+		x: { edge: 'right', vmin: 26.5 },
+		y: { edge: 'bottom', pct: 0.5 },
+		period: 400,
+		delay: -170,
+		flicker: true
+	},
+	{
+		id: 'winter-owl',
+		src: `${WINTER}/owl.webp`,
+		motion: 'fly',
+		size: 8,
+		x: { edge: 'left', vmin: 0 },
+		y: { edge: 'top', pct: 10 },
+		period: 120,
+		delay: -14
+	}
+];
+
 const STPATRICKS = '/seasons/stpatricks';
 
 /** St Patrick's Day (hub-6pv.6.5): a rainbow ends at a pot of gold while two leprechauns dance a jig. */
@@ -427,6 +487,7 @@ const birthday: Sprite[] = [
 const SPRITES: Partial<Record<Season, readonly Sprite[]>> = {
 	halloween,
 	christmasday,
+	winter,
 	stpatricks,
 	thanksgiving,
 	birthday
@@ -440,8 +501,9 @@ export function spritesFor(
 	return state.season ? (SPRITES[state.season] ?? []) : [];
 }
 
-/** Christmas Eve snows (drawn by the layer, not a picture). */
-export const snowsOn = (state: Pick<SeasonState, 'christmasEve'>) => state.christmasEve;
+/** Snow falls on Christmas Eve, Christmas Day and throughout winter (drawn by the layer). */
+export const snowsOn = (state: Pick<SeasonState, 'season' | 'christmasEve'>) =>
+	state.christmasEve || state.season === 'christmasday' || state.season === 'winter';
 
 /**
  * Sprites belong to the holiday look, so they show only when Auto lets the holiday take over,

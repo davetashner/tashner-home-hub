@@ -70,13 +70,23 @@ describe('seasonForDate', () => {
 		expect(REINDEER).toHaveLength(9);
 		expect(REINDEER.at(-1)).toBe('Rudolph');
 	});
-	it('gives Christmas Day its own scene with no reindeer', () => {
+	it('gives Christmas Day its own scene with no reindeer, then switches to winter on Dec 26', () => {
 		expect(seasonForDate(12, 25)).toEqual({
 			season: 'christmasday',
 			reindeer: 0,
 			christmasEve: false
 		});
-		expect(seasonForDate(12, 26)).toEqual(NO_SEASON);
+		expect(seasonForDate(12, 26)).toEqual({
+			season: 'winter',
+			reindeer: 0,
+			christmasEve: false
+		});
+		expect(seasonForDate(12, 31).season).toBe('winter');
+		expect(seasonForDate(1, 1).season).toBe('winter');
+		expect(seasonForDate(1, 20).season).toBe('winter');
+		expect(seasonForDate(2, 28).season).toBe('winter');
+		expect(seasonForDate(2, 29).season).toBe('winter');
+		expect(seasonForDate(3, 1)).toEqual(NO_SEASON);
 	});
 	it("is St. Patrick's Day on March 17 only", () => {
 		expect(seasonForDate(3, 16)).toEqual(NO_SEASON);
@@ -136,6 +146,7 @@ describe('parseSeasonOverride', () => {
 			christmasEve: false
 		});
 		expect(parseSeasonOverride(q('season=christmasday'))?.season).toBe('christmasday');
+		expect(parseSeasonOverride(q('season=winter'))?.season).toBe('winter');
 		expect(parseSeasonOverride(q('season=july4'))?.season).toBe('july4');
 		expect(parseSeasonOverride(q('season=thanksgiving'))?.season).toBe('thanksgiving');
 		expect(parseSeasonOverride(q('season=none'))).toEqual(NO_SEASON);
@@ -197,7 +208,7 @@ describe('birthday season (synthetic dates)', () => {
 		const list = [{ month: 2, day: 29 }];
 		expect(at(2030, 2, 28, list)).toBe('birthday');
 		expect(at(2030, 3, 1, list)).toBeNull();
-		expect(at(2032, 2, 28, list)).toBeNull();
+		expect(at(2032, 2, 28, list)).toBe('winter');
 		expect(at(2032, 2, 29, list)).toBe('birthday');
 	});
 	it('uses the household zone for the date', () => {
