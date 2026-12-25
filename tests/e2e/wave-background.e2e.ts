@@ -125,14 +125,42 @@ test('Christmas Eve brings snow, pines and the sleigh with all nine @J0.2', asyn
 	await expect(layer.locator('[data-sprite^="reindeer-"]')).toHaveCount(0);
 });
 
-// hub-6pv.6.6: Christmas Day is the tree and presents by the fire.
-test('Christmas Day shows the tree and the fire @J0.2', async ({ page }) => {
+// hub-6pv.6.6: Christmas Day is the tree and presents by the fire, with gentle snowfall.
+test('Christmas Day shows the tree, fire and snow @J0.2', async ({ page }) => {
 	await gotoHydrated(page, '/?season=christmasday');
 	const layer = page.getByTestId('seasonal-layer');
 	await expect(layer).toHaveAttribute('data-season', 'christmasday');
+	await expect(layer.getByTestId('snow')).toHaveCount(1);
 	for (const id of ['tree', 'fireplace']) {
 		await expect(layer.locator(`[data-sprite="${id}"]`)).toHaveCount(1);
 	}
+});
+
+// Generic winter (Dec 26 through February): snowy pines, snowman, lantern, gliding owl and snow.
+test('Winter shows snowy pines, a snowman, a lantern, an owl and snowfall @J0.2', async ({
+	page
+}) => {
+	await gotoHydrated(page, '/?season=winter');
+	await expect(page.getByTestId('wave-background')).toHaveAttribute('data-season', 'winter');
+	const layer = page.getByTestId('seasonal-layer');
+	await expect(layer).toHaveAttribute('data-season', 'winter');
+	await expect(layer.getByTestId('snow')).toHaveCount(1);
+	for (const id of [
+		'winter-pine-tall',
+		'winter-pine-short',
+		'winter-snowman',
+		'winter-lantern',
+		'winter-owl'
+	]) {
+		await expect(layer.locator(`[data-sprite="${id}"]`)).toHaveCount(1);
+	}
+	await expect
+		.poll(() =>
+			layer
+				.locator('[data-sprite="winter-snowman"] img')
+				.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)
+		)
+		.toBe(true);
 });
 
 // hub-6pv.6.5: St Patrick's rainbow, pot of gold and dancing leprechauns.

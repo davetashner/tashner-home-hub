@@ -42,8 +42,9 @@
 		data-season={season.season}
 	>
 		{#if snow}
-			<!-- Two sheets of flakes at different speeds; each slides down one tile and repeats. -->
+			<!-- Three sheets of softly drifting flakes at different depths; each slides down an exact tile multiple. -->
 			<div class="snow near" data-testid="snow"></div>
+			<div class="snow mid"></div>
 			<div class="snow far"></div>
 		{/if}
 		{#each sprites as s (s.id)}
@@ -137,34 +138,43 @@
 		opacity: 0;
 	}
 	.flicker {
-		animation: flicker 2.3s ease-in-out infinite;
+		animation: flicker 2.6s ease-in-out infinite;
+	}
+	.layer[data-season='christmasday'] .rest .frames,
+	.layer[data-season='winter'] .rest .frames {
+		filter: drop-shadow(0 0.6vmin 1.4vmin var(--color-season-glow-cool));
+	}
+	.layer[data-season='christmasday'] .rest .frames.flicker,
+	.layer[data-season='winter'] .rest .frames.flicker {
+		filter: drop-shadow(0 0 1.8vmin var(--color-season-glow-warm));
 	}
 	.snow {
 		position: absolute;
-		inset: -100vmin 0 0;
-		/* Three flakes per tile at scattered spots and sizes, so the sheet doesn't read as a grid. */
+		inset: -100vmin -4vmin 0;
+		/* Three softly feathered flakes per tile at scattered spots and sizes, so it never reads as a grid. */
 		background-image:
 			radial-gradient(
 				circle,
-				var(--color-snow) 0 var(--flake),
-				transparent calc(var(--flake) * 1.6)
+				var(--color-snow) 0 calc(var(--flake) * 0.65),
+				transparent calc(var(--flake) * 1.9)
 			),
 			radial-gradient(
 				circle,
-				var(--color-snow) 0 calc(var(--flake) * 0.7),
-				transparent var(--flake)
+				var(--color-snow) 0 calc(var(--flake) * 0.45),
+				transparent calc(var(--flake) * 1.4)
 			),
 			radial-gradient(
 				circle,
-				var(--color-snow) 0 calc(var(--flake) * 0.5),
-				transparent calc(var(--flake) * 0.8)
+				var(--color-snow) 0 calc(var(--flake) * 0.35),
+				transparent calc(var(--flake) * 1.1)
 			);
 		animation: snow linear infinite;
 	}
-	/* Each sheet falls a whole number of tiles per loop, so it lands where it started: no seam. */
+	/* Each sheet falls a whole number of tiles per loop and returns to X=0, so it loops seamlessly. */
 	.snow.near {
-		--flake: 0.4vmin;
+		--flake: 0.28vmin;
 		--fall: 95vmin;
+		--sway: 1.6vmin;
 		background-size:
 			31vmin 19vmin,
 			23vmin 19vmin,
@@ -173,11 +183,29 @@
 			3vmin 2vmin,
 			14vmin 11vmin,
 			8vmin 15vmin;
-		animation-duration: 16s;
+		opacity: 0.78;
+		animation-duration: 18s;
+	}
+	.snow.mid {
+		--flake: 0.2vmin;
+		--fall: 91vmin;
+		--sway: -1.2vmin;
+		background-size:
+			29vmin 13vmin,
+			19vmin 13vmin,
+			23vmin 13vmin;
+		background-position:
+			11vmin 4vmin,
+			4vmin 9vmin,
+			21vmin 2vmin;
+		opacity: 0.56;
+		animation-duration: 25s;
+		animation-delay: -9s;
 	}
 	.snow.far {
-		--flake: 0.25vmin;
+		--flake: 0.14vmin;
 		--fall: 99vmin;
+		--sway: 0.8vmin;
 		background-size:
 			19vmin 11vmin,
 			13vmin 11vmin,
@@ -186,8 +214,9 @@
 			1vmin 1vmin,
 			9vmin 6vmin,
 			20vmin 9vmin;
-		opacity: 0.6;
-		animation-duration: 27s;
+		opacity: 0.38;
+		animation-duration: 34s;
+		animation-delay: -17s;
 	}
 	.still .sprite,
 	.still .frames,
@@ -334,24 +363,33 @@
 	@keyframes flicker {
 		0%,
 		100% {
-			filter: brightness(1);
+			filter: drop-shadow(0 0 1.6vmin var(--color-season-glow-warm)) brightness(1);
 		}
 		30% {
-			filter: brightness(1.08);
+			filter: drop-shadow(0 0 2.4vmin var(--color-season-glow-warm)) brightness(1.09);
 		}
 		55% {
-			filter: brightness(0.96);
+			filter: drop-shadow(0 0 1.2vmin var(--color-season-glow-warm)) brightness(0.96);
 		}
 		80% {
-			filter: brightness(1.05);
+			filter: drop-shadow(0 0 2.1vmin var(--color-season-glow-warm)) brightness(1.06);
 		}
 	}
 	@keyframes snow {
-		from {
-			transform: translateY(0);
+		0% {
+			transform: translate3d(0, 0, 0);
 		}
-		to {
-			transform: translateY(var(--fall));
+		25% {
+			transform: translate3d(var(--sway), calc(var(--fall) * 0.25), 0);
+		}
+		50% {
+			transform: translate3d(0, calc(var(--fall) * 0.5), 0);
+		}
+		75% {
+			transform: translate3d(calc(var(--sway) * -1), calc(var(--fall) * 0.75), 0);
+		}
+		100% {
+			transform: translate3d(0, var(--fall), 0);
 		}
 	}
 	@keyframes flap {

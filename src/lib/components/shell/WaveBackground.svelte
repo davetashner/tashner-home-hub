@@ -10,6 +10,7 @@
 		PICK_FADE_MS,
 		SUN_FADE_MS,
 		dueForFrame,
+		isDarkPalette,
 		isStarved,
 		PALETTE_LOOK,
 		PALETTE_SLOTS,
@@ -119,20 +120,27 @@
 		};
 	});
 
-	// The palette's colours, read from the tokens whenever the palette changes. A change crossfades
-	// the colour uniforms (a minute for the sun, a moment for a pick) and never cuts hard.
+	// The palette's colours, read from the tokens whenever the palette changes. A sun-driven change
+	// crossfades gently over a minute; a pick or day/night theme switch fades over a moment so text
+	// contrast never lingers in the middle.
 	let current: PaletteValues | null = null;
 	let target: PaletteValues | null = null;
 	let fadeFrom: PaletteValues | null = null;
 	let fadeStart = 0;
 	let fadeMs = 0;
+	let lastPalette: WavePalette | null = null;
 
 	$effect(() => {
 		const next = palette ? readPalette(palette) : null;
+		const themeFlip =
+			lastPalette !== null &&
+			palette !== null &&
+			isDarkPalette(lastPalette) !== isDarkPalette(palette);
 		fadeFrom = current && next ? current : null;
 		fadeStart = performance.now();
-		fadeMs = wave.choice === 'auto' ? SUN_FADE_MS : PICK_FADE_MS;
+		fadeMs = wave.choice === 'auto' && !themeFlip ? SUN_FADE_MS : PICK_FADE_MS;
 		target = next;
+		lastPalette = palette;
 		if (!fadeFrom) current = next;
 	});
 
@@ -212,7 +220,11 @@
 
 	const gradient = $derived(
 		palette
-			? `linear-gradient(135deg, var(${tokenName(palette, 'bg-0')}), var(${tokenName(palette, 'bg-1')}) 55%, var(${tokenName(palette, 'bg-2')}))`
+			? [
+					`radial-gradient(ellipse 65% 55% at 74% 22%, color-mix(in oklch, var(${tokenName(palette, 'bloom')}) 68%, transparent), transparent 72%)`,
+					`radial-gradient(ellipse 55% 48% at 22% 78%, color-mix(in oklch, var(${tokenName(palette, 'sheet-a')}) 22%, transparent), transparent 70%)`,
+					`linear-gradient(135deg, var(${tokenName(palette, 'bg-0')}), var(${tokenName(palette, 'bg-1')}) 52%, var(${tokenName(palette, 'bg-2')}))`
+				].join(', ')
 			: ''
 	);
 </script>
