@@ -18,7 +18,7 @@
 	 * textures, alternating smooth wingbeats with serene soaring glides. Pauses on `still` or
 	 * `prefers-reduced-motion: reduce`.
 	 */
-	let { still }: { still: boolean } = $props();
+	let { still, noGpu = false }: { still: boolean; noGpu?: boolean } = $props();
 
 	const BODY_SRC = '/seasons/winter/owl-body.webp';
 	const WING_TOP_SRC = '/seasons/winter/owl-wing-top.webp';
@@ -26,6 +26,7 @@
 
 	let canvas: HTMLCanvasElement;
 	let loaded = $state(false);
+	let onScreen = $state(true);
 	let bodyImg: HTMLImageElement | null = null;
 	let topImg: HTMLImageElement | null = null;
 	let underImg: HTMLImageElement | null = null;
@@ -88,14 +89,17 @@
 		if (!ctx) return;
 
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
-		const targetW = Math.round(OWL_WIDTH * dpr);
-		const targetH = Math.round(OWL_HEIGHT * dpr);
+		const rect = canvas.getBoundingClientRect();
+		const scale =
+			rect.width > 0 ? Math.min(dpr, Math.max(0.5, (rect.width * dpr) / OWL_WIDTH)) : dpr;
+		const targetW = Math.max(1, Math.round(OWL_WIDTH * scale));
+		const targetH = Math.max(1, Math.round(OWL_HEIGHT * scale));
 		if (canvas.width !== targetW || canvas.height !== targetH) {
 			canvas.width = targetW;
 			canvas.height = targetH;
 		}
 
-		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.setTransform(scale, 0, 0, scale, 0, 0);
 		ctx.clearRect(0, 0, OWL_WIDTH, OWL_HEIGHT);
 
 		const pose = computeOwlPose(timeSec);
@@ -139,8 +143,19 @@
 				loaded = true;
 			})
 			.catch(() => {});
+		let observer: IntersectionObserver | null = null;
+		if (typeof IntersectionObserver !== 'undefined' && canvas) {
+			observer = new IntersectionObserver(
+				(entries) => {
+					onScreen = entries.some((e) => e.isIntersecting);
+				},
+				{ rootMargin: '120px' }
+			);
+			observer.observe(canvas);
+		}
 		return () => {
 			cancelled = true;
+			observer?.disconnect();
 		};
 	});
 
@@ -149,10 +164,11 @@
 		const reduced =
 			typeof window !== 'undefined' &&
 			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (still || reduced) {
+		if (still || reduced || noGpu) {
 			drawOwl(OWL_STILL_TIME_SEC);
 			return;
 		}
+		if (!onScreen) return;
 
 		let raf = 0;
 		let start = 0;
