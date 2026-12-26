@@ -93,13 +93,22 @@ describe('seasonForDate', () => {
 		expect(seasonForDate(3, 17).season).toBe('stpatricks');
 		expect(seasonForDate(3, 18)).toEqual(NO_SEASON);
 	});
+	it('is Spring from March 21 through May 31', () => {
+		expect(seasonForDate(3, 20)).toEqual(NO_SEASON);
+		expect(seasonForDate(3, 21)).toEqual({ ...NO_SEASON, season: 'spring' });
+		expect(seasonForDate(4, 15).season).toBe('spring');
+		expect(seasonForDate(5, 31).season).toBe('spring');
+		expect(seasonForDate(6, 1)).toEqual(NO_SEASON);
+		expect(seasonForDate(4, 15, 2026, [{ month: 4, day: 15 }]).season).toBe('birthday');
+	});
 	it('is the Fourth of July on July 4 only', () => {
 		expect(seasonForDate(7, 3)).toEqual(NO_SEASON);
 		expect(seasonForDate(7, 4).season).toBe('july4');
 		expect(seasonForDate(7, 5)).toEqual(NO_SEASON);
 	});
 	it('is nothing on an ordinary day', () => {
-		expect(seasonForDate(5, 9)).toEqual(NO_SEASON);
+		expect(seasonForDate(6, 15)).toEqual(NO_SEASON);
+		expect(seasonForDate(8, 12)).toEqual(NO_SEASON);
 	});
 });
 

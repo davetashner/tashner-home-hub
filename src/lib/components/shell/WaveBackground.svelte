@@ -29,6 +29,7 @@
 	import { currentSeason } from '#lib/domain/season.js';
 	import { showSprites } from '#lib/domain/season-sprites.js';
 	import SeasonalLayer from './SeasonalLayer.svelte';
+	import SpringMeadow from './SpringMeadow.svelte';
 	import { createWaveRenderer, type WaveRenderer } from './wave-gl.js';
 	import { powerState } from '#lib/display/power-state.svelte.js';
 	import { device, wave } from './wave-state.svelte.js';
@@ -64,6 +65,9 @@
 	// Holiday sprites (hub-6pv.6.2) go with the holiday palette: Auto only, never behind the frame.
 	const sprites = $derived(
 		showSprites({ choice: wave.choice, season, covered, deviceOff: device.off })
+	);
+	const springMeadow = $derived(
+		!device.off && (palette === 'spring' || palette === 'spring-night')
 	);
 	const wall = $derived(page.data.displayRole === 'wall');
 	const profile = $derived(waveProfile(wall));
@@ -239,7 +243,9 @@
 		data-season={season.season ?? 'none'}
 		data-device={device.off ? 'off' : 'show'}
 	>
-		{#if !failed && !device.off}
+		{#if springMeadow}
+			<SpringMeadow night={palette === 'spring-night'} still={paused || reduced} {wall} />
+		{:else if !failed && !device.off}
 			<canvas bind:this={canvas} data-palette={palette} data-drawn={drawn}></canvas>
 		{/if}
 		{#if sprites}

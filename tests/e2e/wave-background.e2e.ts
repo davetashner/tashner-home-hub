@@ -164,6 +164,25 @@ test('Winter shows snowy pines, a snowman, a lantern, an owl and snowfall @J0.2'
 	await expect(layer.getByTestId('winter-owl-canvas')).toHaveAttribute('data-loaded', 'true');
 });
 
+// Spring meadow (March 21 through May 31): animated sunlit foliage background.
+test('Spring shows the animated meadow background and keeps Home readable @J0.2', async ({
+	page
+}) => {
+	await gotoHydrated(page, '/?season=spring');
+	const bg = page.getByTestId('wave-background');
+	await expect(bg).toHaveAttribute('data-season', 'spring');
+	await expect(bg).toHaveAttribute('data-palette', 'spring');
+	const meadow = bg.getByTestId('spring-meadow');
+	await expect(meadow).toBeVisible();
+	await expect
+		.poll(() =>
+			meadow
+				.getByTestId('spring-meadow-fallback')
+				.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)
+		)
+		.toBe(true);
+});
+
 // hub-6pv.6.5: St Patrick's rainbow, pot of gold and dancing leprechauns.
 test("St Patrick's Day shows a rainbow, a pot of gold and leprechauns @J0.2", async ({ page }) => {
 	await gotoHydrated(page, '/?season=stpatricks');
