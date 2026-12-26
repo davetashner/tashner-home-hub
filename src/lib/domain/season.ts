@@ -12,6 +12,7 @@ export const SEASONS = [
 	'christmasday',
 	'winter',
 	'stpatricks',
+	'spring',
 	'july4',
 	'birthday'
 ] as const;
@@ -90,6 +91,9 @@ export function seasonForDate(
 	if (month === 10 && day >= 26) return { ...NO_SEASON, season: 'halloween' };
 	if (month === 11) return { ...NO_SEASON, season: 'autumn' };
 	if (month === 3 && day === 17) return { ...NO_SEASON, season: 'stpatricks' };
+	if ((month === 3 && day >= 21) || month === 4 || month === 5) {
+		return { ...NO_SEASON, season: 'spring' };
+	}
 	if (month === 7 && day === 4) return { ...NO_SEASON, season: 'july4' };
 	return NO_SEASON;
 }

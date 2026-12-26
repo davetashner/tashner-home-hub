@@ -212,6 +212,8 @@ export const PALETTE_LOOK: Record<WavePalette, PaletteLook> = {
 	'winter-night': { sheetAlpha: 0.3, lineAlpha: 0.58, dotAlpha: 0.98, vignette: 0.32 },
 	stpatricks: { sheetAlpha: 0.32, lineAlpha: 0.5, dotAlpha: 0.9, vignette: 0.16 },
 	'stpatricks-night': { sheetAlpha: 0.18, lineAlpha: 0.38, dotAlpha: 0.85, vignette: 0.35 },
+	spring: { sheetAlpha: 0.3, lineAlpha: 0.5, dotAlpha: 0.9, vignette: 0.14 },
+	'spring-night': { sheetAlpha: 0.22, lineAlpha: 0.42, dotAlpha: 0.9, vignette: 0.34 },
 	july4: { sheetAlpha: 0.3, lineAlpha: 0.55, dotAlpha: 0.9, vignette: 0.16 },
 	'july4-night': { sheetAlpha: 0.18, lineAlpha: 0.4, dotAlpha: 0.9, vignette: 0.4 },
 	birthday: { sheetAlpha: 0.32, lineAlpha: 0.5, dotAlpha: 0.9, vignette: 0.16 },

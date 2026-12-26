@@ -302,6 +302,23 @@
 	--color-wave-winter-night-sheet-b: oklch(61% 0.125 272);
 	--color-wave-winter-night-line: oklch(90% 0.08 182);
 	--color-wave-winter-night-dot: oklch(96% 0.035 208);
+	/* Spring meadow (March 21 through May 31): sunlit morning-dew sage by day, moonlit emerald at night. */
+	--color-wave-spring-bg-0: oklch(94.5% 0.032 118);
+	--color-wave-spring-bg-1: oklch(92% 0.042 132);
+	--color-wave-spring-bg-2: oklch(90% 0.045 142);
+	--color-wave-spring-bloom: oklch(97.5% 0.055 96);
+	--color-wave-spring-sheet-a: oklch(68% 0.125 134);
+	--color-wave-spring-sheet-b: oklch(76% 0.115 112);
+	--color-wave-spring-line: oklch(98% 0.03 102);
+	--color-wave-spring-dot: oklch(96% 0.095 94);
+	--color-wave-spring-night-bg-0: oklch(15.5% 0.04 162);
+	--color-wave-spring-night-bg-1: oklch(18.5% 0.052 152);
+	--color-wave-spring-night-bg-2: oklch(13.5% 0.036 168);
+	--color-wave-spring-night-bloom: oklch(34% 0.09 148);
+	--color-wave-spring-night-sheet-a: oklch(60% 0.125 148);
+	--color-wave-spring-night-sheet-b: oklch(54% 0.1 164);
+	--color-wave-spring-night-line: oklch(86% 0.095 104);
+	--color-wave-spring-night-dot: oklch(92% 0.14 92);
 	--color-wave-thanksgiving-bg-0: oklch(82% 0.12 60);
 	--color-wave-thanksgiving-bg-1: oklch(76% 0.13 45);
 	--color-wave-thanksgiving-bg-2: oklch(84% 0.11 80);
