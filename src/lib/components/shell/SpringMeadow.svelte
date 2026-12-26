@@ -93,7 +93,7 @@
 		const r = renderer;
 		if (!r || !ready) return;
 
-		const scale = wall ? 0.72 : 0.68;
+		const scale = wall ? 0.85 : 0.78;
 		const dprCap = wall ? 2 : 1.5;
 		const resize = () => {
 			const s = canvasSize(innerWidth, innerHeight, devicePixelRatio, scale, dprCap);
