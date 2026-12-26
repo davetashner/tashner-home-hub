@@ -81,37 +81,31 @@ void main() {
   vec2 screenUv = vec2(vUv.x, 1.0 - vUv.y);
   vec2 baseUv = screenUv * uCover.xy + uCover.zw;
 
-  // Estimate local foreground sharpness/contrast to give sharp sunlit stems slightly more sway
-  // than the dreamy shallow-DOF background bokeh.
-  vec2 texel = vec2(1.0 / 1600.0, 1.0 / 900.0) * 2.5;
-  vec3 cCenter = texture2D(uTex, baseUv).rgb;
-  vec3 cRight = texture2D(uTex, baseUv + vec2(texel.x, 0.0)).rgb;
-  vec3 cDown = texture2D(uTex, baseUv + vec2(0.0, texel.y)).rgb;
-  float edge = length(cRight - cCenter) + length(cDown - cCenter);
-  float luma0 = dot(cCenter, vec3(0.299, 0.587, 0.114));
-  float fgMask = clamp(0.46 + 0.54 * smoothstep(0.025, 0.14, edge) + 0.22 * smoothstep(0.42, 0.82, luma0), 0.38, 1.25);
+  // Smooth spatial depth weight (no pixel-level edge sampling in UV warp, so stem edges
+  // bend as solid organic curves with zero pixel tearing or shimmering).
+  float depthWeight = mix(1.08, 0.72, smoothstep(0.18, 0.92, screenUv.x));
 
   // Root-anchored vertical bend: bottom stems stay planted (y=1), upper tips bow gracefully (y=0).
   float heightFromRoot = clamp(1.0 - screenUv.y, 0.0, 1.0);
-  float bend = pow(heightFromRoot, 1.38);
+  float bend = pow(heightFromRoot, 1.42);
 
   float windSpeed = 0.78 + 0.42 * uWind;
   float t = uTime;
   float gust = gustEnvelope(t * (0.85 + 0.25 * uWind));
 
-  // Rolling macro meadow breeze sweeping left-to-right across the stems.
+  // Rolling macro meadow breeze + smooth secondary sway sweeping left-to-right across the stems.
   float macroWave =
-    sin(t * 0.92 * windSpeed - screenUv.x * 3.2 + sin(screenUv.y * 2.1) * 0.35) +
-    0.34 * sin(t * 1.68 * windSpeed - screenUv.x * 5.9 + 1.3);
+    sin(t * 0.92 * windSpeed - screenUv.x * 2.8 + sin(screenUv.y * 1.9) * 0.3) +
+    0.32 * sin(t * 1.62 * windSpeed - screenUv.x * 5.1 + 1.3);
 
-  // Delicate foreground micro leaf-flutter.
-  float flutter =
-    sin(t * 3.1 * windSpeed + screenUv.x * 16.0 + screenUv.y * 9.0) *
-    0.0019 * fgMask * gust * uWind * smoothstep(0.1, 0.8, heightFromRoot);
+  // Gentle smooth upper-foliage breeze ripple (spatially continuous C1 wave, zero edge noise).
+  float softRipple =
+    sin(t * 2.35 * windSpeed - screenUv.x * 8.5 + screenUv.y * 4.2) *
+    0.0014 * gust * uWind * smoothstep(0.15, 0.85, heightFromRoot);
 
-  float dx = (macroWave * 0.0085 * gust * uWind * bend * fgMask) + flutter;
+  float dx = (macroWave * 0.0082 * gust * uWind * bend * depthWeight) + softRipple;
   // Physical stem arc: bending sideways dips tips gently downward.
-  float dy = abs(dx) * 0.24 * bend;
+  float dy = abs(dx) * 0.22 * bend;
 
   vec2 warpedUv = clamp(baseUv + vec2(-dx, -dy), vec2(0.002), vec2(0.998));
   vec3 col = texture2D(uTex, warpedUv).rgb;
@@ -129,10 +123,9 @@ void main() {
   float rayBreath = 0.78 + 0.22 * sin(t * 0.35 + 0.9);
   float sunbeam = rayMask * rayFade * rayBreath * uSunbeam;
 
-  // Subtle dewdrop specular glints along brightest sunlit leaf edges.
-  float hi = smoothstep(0.75, 0.95, max(col.r, max(col.g, col.b))) * smoothstep(0.05, 0.17, edge);
-  float glintWave = pow(0.5 + 0.5 * sin(t * 2.3 + screenUv.x * 26.0 + screenUv.y * 18.0), 7.0);
-  float dewGlint = hi * glintWave * (0.4 + 0.6 * gust) * (1.0 - uNight * 0.85);
+  // Smooth, broad sunlit warmth glow on brightest backlit leaves (no edge-stipple glimmer).
+  float luma = dot(col, vec3(0.299, 0.587, 0.114));
+  float sunlitLeaf = smoothstep(0.74, 0.96, luma) * (0.65 + 0.35 * rayBreath) * uSunbeam;
 
   // Wind-coupled particles: sunlit pollen motes by day, warm pulsing fireflies at night.
   float pNear = particleLayer(screenUv, aspect, t, uWind, 5.2, 0.22, 1.7, uNight);
@@ -143,7 +136,7 @@ void main() {
   // Apply day sunlit treatment vs. rich moonlit emerald night grading.
   vec3 dayCol = col;
   dayCol += vec3(1.0, 0.93, 0.72) * sunbeam * 0.26;
-  dayCol += vec3(1.0, 0.99, 0.92) * dewGlint * 0.55;
+  dayCol += vec3(1.0, 0.97, 0.84) * sunlitLeaf * 0.14;
   // Pollen motes catch light most vividly inside the sunbeams.
   float moteBoost = 0.45 + 1.0 * clamp(rayFade * 1.6, 0.0, 1.0);
   dayCol += vec3(1.0, 0.96, 0.82) * particles * 0.55 * moteBoost;
