@@ -283,6 +283,7 @@
 	} from '#lib/domain/drawing-monster.js';
 	import { NOTE_IMAGE_MAX_BYTES, NOTE_WIGGLE_MAX_BYTES } from '#lib/domain/notes.js';
 	import { parseStarInfo, starHint, type StarInfo } from '#lib/domain/drawing-stars.js';
+	import { printDrawingAsSticker } from '#lib/domain/drawing-sticker.js';
 
 	interface Member {
 		id: string;
@@ -292,11 +293,12 @@
 	}
 	interface Props {
 		people: Member[];
+		stickersConfigured?: boolean;
 		onpost: (authorId: string, image: string, frames?: string[]) => void;
 		onclose: () => void;
 		liveJoin?: string;
 	}
-	let { people, onpost, onclose, liveJoin }: Props = $props();
+	let { people, stickersConfigured = false, onpost, onclose, liveJoin }: Props = $props();
 
 	/** Choose an ink: leaves the eraser, keeps a highlighter, and closes the color grid. */
 	function pick(c: InkColor) {
@@ -1964,9 +1966,59 @@
 		}
 	}
 
+	let printingSticker = $state(false);
+	let printingSavedId = $state<string | null>(null);
+	let savedStickerNote = $state('');
+
+	async function printCurrentAsSticker() {
+		if (printingSticker || blank || isDrawing(monster)) return;
+		printingSticker = true;
+		note = 'Printing sticker...';
+		const owner = saved ? people.find((p) => p.id === saved?.memberId)?.name : undefined;
+		const res = await printDrawingAsSticker(exportPng(), { authorName: owner, print: true });
+		printingSticker = false;
+		note = res.message;
+	}
+
+	async function renderSavedFullPng(row: SavedRow): Promise<string> {
+		if (saved?.id === row.id) return exportPng();
+		try {
+			const res = await fetch(`/api/drawings/${row.id}`);
+			const data: unknown = res.ok ? (await res.json()).data : null;
+			const frames = loadFrames(data, { w: canvas.width / dpr, h: canvas.height / dpr });
+			if (!frames?.[0]) return row.thumb;
+			const full = document.createElement('canvas');
+			full.width = canvas.width;
+			full.height = canvas.height;
+			paintOn(full.getContext('2d') as CanvasRenderingContext2D, frames[0]);
+			const { width, height } = fitWithin(canvas.width, canvas.height);
+			const out = document.createElement('canvas');
+			out.width = width;
+			out.height = height;
+			const o = out.getContext('2d') as CanvasRenderingContext2D;
+			o.fillStyle = token(savedBackground(data) ?? PAPER);
+			o.fillRect(0, 0, width, height);
+			o.drawImage(full, 0, 0, width, height);
+			return out.toDataURL('image/png');
+		} catch {
+			return row.thumb;
+		}
+	}
+
+	async function printSavedAsSticker(row: SavedRow) {
+		if (printingSavedId) return;
+		printingSavedId = row.id;
+		savedStickerNote = `Printing ${row.memberName}'s drawing...`;
+		const png = await renderSavedFullPng(row);
+		const res = await printDrawingAsSticker(png, { authorName: row.memberName, print: true });
+		printingSavedId = null;
+		savedStickerNote = res.message;
+	}
+
 	async function browse() {
 		browsing = true;
 		note = '';
+		savedStickerNote = '';
 		try {
 			const res = await fetch('/api/drawings');
 			mine = res.ok ? await res.json() : [];
@@ -2813,11 +2865,15 @@
 				>Back</Button
 			>
 		{:else if artBook}
-			<ArtBook {people} onback={() => (artBook = false)} />
+			<ArtBook {people} {stickersConfigured} onback={() => (artBook = false)} />
 		{:else if browsing}
 			<DrawingBrowser
 				{mine}
+				{stickersConfigured}
+				printingStickerId={printingSavedId}
+				stickerNote={savedStickerNote}
 				onopen={reopen}
+				onprintsticker={(row) => void printSavedAsSticker(row)}
 				ondelete={remove}
 				onback={() => (browsing = false)}
 				onartbook={() => (artBook = true)}
@@ -3222,6 +3278,17 @@
 						data-testid="draw-save"
 						onclick={save}>Save</button
 					>
+					{#if stickersConfigured}
+						<button
+							type="button"
+							class="{btn} flex-1 border-line bg-surface px-3 text-caption"
+							disabled={blank || isDrawing(monster) || printingSticker}
+							data-testid="draw-print-sticker"
+							onclick={() => void printCurrentAsSticker()}
+						>
+							{printingSticker ? 'Printing...' : 'Sticker'}
+						</button>
+					{/if}
 				</div>
 				{#if note}
 					<p class="w-full text-caption font-extrabold" role="status" data-testid="draw-note">

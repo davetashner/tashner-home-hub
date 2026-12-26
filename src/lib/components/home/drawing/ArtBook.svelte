@@ -11,6 +11,7 @@
 		thenAndNow,
 		type ArtEntry
 	} from '#lib/domain/drawing-art-book.js';
+	import { printDrawingAsSticker } from '#lib/domain/drawing-sticker.js';
 	import { toolBtn as btn } from './tool-btn.js';
 
 	interface Person {
@@ -21,9 +22,10 @@
 	}
 	interface Props {
 		people: Person[];
+		stickersConfigured?: boolean;
 		onback: () => void;
 	}
-	let { people, onback }: Props = $props();
+	let { people, stickersConfigured = false, onback }: Props = $props();
 
 	const memberColor = (c: string): MemberColor => (isMemberColor(c) ? c : 'member-1');
 
@@ -33,6 +35,17 @@
 	let comparing = $state(false);
 	let thenKey = $state('');
 	let nowKey = $state('');
+	let printingId = $state<string | null>(null);
+	let stickerNote = $state('');
+
+	async function printEntrySticker(d: ArtEntry) {
+		if (printingId) return;
+		printingId = d.id;
+		stickerNote = 'Printing sticker...';
+		const res = await printDrawingAsSticker(d.src, { authorName: who?.name, print: true });
+		printingId = null;
+		stickerNote = res.message;
+	}
 
 	const adult = $derived(page.data.adult === true);
 
@@ -59,6 +72,7 @@
 		who = p;
 		entries = null;
 		comparing = false;
+		stickerNote = '';
 		try {
 			const res = await fetch(`/api/drawings/posted?memberId=${encodeURIComponent(p.id)}`);
 			entries = res.ok ? parseArtEntries(await res.json()) : [];
@@ -169,6 +183,11 @@
 			No drawings in this book yet. Post one and it shows up here!
 		</p>
 	{/if}
+	{#if stickerNote}
+		<p class="w-full text-caption font-extrabold" role="status" data-testid="art-sticker-note">
+			{stickerNote}
+		</p>
+	{/if}
 	{#each months as m (m.key)}
 		<section class="w-full" data-testid="art-month" aria-label={m.label}>
 			<p class="text-body font-extrabold text-ink-muted">{m.label}</p>
@@ -181,15 +200,29 @@
 							class="h-24 rounded-chip bg-draw-paper"
 							data-testid="art-drawing"
 						/>
-						{#if adult}
-							<button
-								type="button"
-								class="{btn} border-line bg-surface px-3"
-								aria-label="Remove this drawing from the book"
-								data-testid="art-remove"
-								onclick={() => void removeDrawing(d)}>Remove</button
-							>
-						{/if}
+						<div class="flex flex-wrap justify-center gap-2">
+							{#if stickersConfigured}
+								<button
+									type="button"
+									class="{btn} border-line bg-surface px-3"
+									aria-label="Print sticker of {who.name}'s drawing from {m.label}"
+									disabled={printingId !== null}
+									data-testid="art-print-sticker"
+									onclick={() => void printEntrySticker(d)}
+								>
+									{printingId === d.id ? 'Printing...' : 'Sticker'}
+								</button>
+							{/if}
+							{#if adult}
+								<button
+									type="button"
+									class="{btn} border-line bg-surface px-3"
+									aria-label="Remove this drawing from the book"
+									data-testid="art-remove"
+									onclick={() => void removeDrawing(d)}>Remove</button
+								>
+							{/if}
+						</div>
 					</li>
 				{/each}
 			</ul>
