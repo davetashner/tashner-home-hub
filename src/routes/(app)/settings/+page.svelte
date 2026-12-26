@@ -220,6 +220,12 @@
 			emoji: '🌍',
 			title: 'Time zone',
 			line: 'Where home is, so "today" and calendar times line up.'
+		},
+		{
+			href: resolve('/(app)/settings/stickers'),
+			emoji: '🏷️',
+			title: 'Sticker printer',
+			line: 'Local AI sticker maker settings, clock, darkness and styles.'
 		}
 	]);
 </script>

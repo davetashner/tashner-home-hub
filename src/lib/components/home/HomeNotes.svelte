@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import MemberAvatar from '#lib/components/MemberAvatar.svelte';
@@ -88,6 +89,7 @@
 	let body = $state('');
 	let color = $state<NoteColor>('note-yellow');
 	let until = $state<Until | null>(null);
+	let stickersConfigured = $state(false);
 	let tempSeq = 0;
 	// server id -> the temp key the card was first rendered under.
 	const keys = new SvelteMap<string, string>();
@@ -248,6 +250,12 @@
 		void refresh();
 		if ('requestIdleCallback' in window) requestIdleCallback(preloadSheet, { timeout: 3000 });
 		else setTimeout(preloadSheet, 1000);
+		fetch('/api/stickers')
+			.then((r) => (r.ok ? r.json() : null))
+			.then((d: { configured?: boolean } | null) => {
+				if (d?.configured) stickersConfigured = true;
+			})
+			.catch(() => {});
 		fetch('/api/members')
 			.then((r) => (r.ok ? r.json() : []))
 			.then((list: Member[]) => (people = list))
@@ -293,6 +301,15 @@
 		<h2 class="text-lead font-extrabold short:text-body">Notes</h2>
 		{#if !composing}
 			<div class="flex flex-wrap gap-3">
+				{#if stickersConfigured}
+					<a
+						href={resolve('/(app)/stickers')}
+						data-testid="note-stickers"
+						class="press inline-flex min-h-tap min-w-tap items-center justify-center gap-2 rounded-control border-2 border-control-line bg-control px-8 text-body font-extrabold text-ink shadow-raised max-sm:px-4"
+					>
+						Stickers
+					</a>
+				{/if}
 				<Button variant="secondary" onclick={() => (drawing = true)} data-testid="note-draw">
 					Draw
 				</Button>
