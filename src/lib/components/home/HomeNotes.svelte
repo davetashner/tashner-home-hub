@@ -38,6 +38,7 @@
 		type Until
 	} from '#lib/domain/notes.js';
 	import { isTimeZone, runtimeZone } from '#lib/domain/time-zone.js';
+	import { printDrawingAsSticker } from '#lib/domain/drawing-sticker.js';
 
 	interface Note {
 		id: string;
@@ -99,6 +100,17 @@
 	let invite = $state<string | null>(null);
 	let joining = $state<string | undefined>(undefined);
 	let zoom = $state<Note | null>(null);
+	let printingZoom = $state(false);
+	let zoomStickerNote = $state('');
+
+	async function printZoomSticker(n: Note) {
+		if (!n.imageUrl || printingZoom) return;
+		printingZoom = true;
+		zoomStickerNote = 'Printing sticker...';
+		const res = await printDrawingAsSticker(n.imageUrl, { authorName: n.authorName, print: true });
+		printingZoom = false;
+		zoomStickerNote = res.message;
+	}
 
 	const zone = $derived(isTimeZone(page.data.timeZone) ? page.data.timeZone : runtimeZone());
 	const adult = $derived(page.data.adult === true);
@@ -479,7 +491,10 @@
 							class="rounded-control bg-draw-paper active:scale-95"
 							aria-label="Enlarge drawing by {n.authorName}"
 							data-testid="note-image"
-							onclick={() => (zoom = n)}
+							onclick={() => {
+								zoomStickerNote = '';
+								zoom = n;
+							}}
 						>
 							<WiggleImg
 								src={n.imageUrl}
@@ -533,6 +548,7 @@
 		{@const DrawingSheet = sheet}
 		<DrawingSheet
 			{people}
+			{stickersConfigured}
 			onpost={postDrawing}
 			onclose={() => {
 				drawing = false;
@@ -557,7 +573,36 @@
 				class="size-full min-h-0 flex-1 rounded-card bg-draw-paper object-contain"
 				wrapClass="min-h-0 w-full flex-1"
 			/>
-			<Button size="kid" onclick={() => (zoom = null)} data-testid="note-zoom-close">Close</Button>
+			{#if zoomStickerNote}
+				<p
+					class="rounded-control bg-surface-raised px-4 py-2 text-body font-extrabold text-ink"
+					role="status"
+					data-testid="note-zoom-sticker-note"
+				>
+					{zoomStickerNote}
+				</p>
+			{/if}
+			<div class="flex flex-wrap items-center justify-center gap-3">
+				{#if stickersConfigured}
+					<Button
+						variant="secondary"
+						size="kid"
+						disabled={printingZoom}
+						onclick={() => zoom && void printZoomSticker(zoom)}
+						data-testid="note-zoom-sticker"
+					>
+						{printingZoom ? 'Printing...' : 'Print sticker'}
+					</Button>
+				{/if}
+				<Button
+					size="kid"
+					onclick={() => {
+						zoom = null;
+						zoomStickerNote = '';
+					}}
+					data-testid="note-zoom-close">Close</Button
+				>
+			</div>
 		</div>
 	{/if}
 </section>

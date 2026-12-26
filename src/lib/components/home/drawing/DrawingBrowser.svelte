@@ -8,12 +8,26 @@
 	interface Props {
 		/** null while loading. */
 		mine: SavedRow[] | null;
+		stickersConfigured?: boolean;
+		printingStickerId?: string | null;
+		stickerNote?: string;
 		onopen: (row: SavedRow, replay?: boolean) => void;
+		onprintsticker?: (row: SavedRow) => void;
 		ondelete: (row: SavedRow) => void;
 		onback: () => void;
 		onartbook: () => void;
 	}
-	let { mine, onopen, ondelete, onback, onartbook }: Props = $props();
+	let {
+		mine,
+		stickersConfigured = false,
+		printingStickerId = null,
+		stickerNote = '',
+		onopen,
+		onprintsticker,
+		ondelete,
+		onback,
+		onartbook
+	}: Props = $props();
 
 	const memberColor = (c: string): MemberColor => (isMemberColor(c) ? c : 'member-1');
 </script>
@@ -51,6 +65,18 @@
 				data-testid="draw-replay-open"
 				onclick={() => onopen(row, true)}>Replay</button
 			>
+			{#if stickersConfigured && onprintsticker}
+				<button
+					type="button"
+					class="{btn} border-line bg-surface px-3"
+					aria-label="Print sticker of drawing by {row.memberName}"
+					disabled={printingStickerId !== null}
+					data-testid="draw-mine-sticker"
+					onclick={() => onprintsticker(row)}
+				>
+					{printingStickerId === row.id ? 'Printing...' : 'Sticker'}
+				</button>
+			{/if}
 			<button
 				type="button"
 				class="{btn} border-line bg-surface"
@@ -61,6 +87,11 @@
 		</li>
 	{/each}
 </ul>
+{#if stickerNote}
+	<p class="w-full text-caption font-extrabold" role="status" data-testid="draw-mine-sticker-note">
+		{stickerNote}
+	</p>
+{/if}
 <Button variant="secondary" size="kid" onclick={onartbook} data-testid="draw-art-book"
 	>Art book</Button
 >

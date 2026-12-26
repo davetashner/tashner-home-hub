@@ -11,6 +11,14 @@
 		type StickerItem,
 		type StickerStatusPayload
 	} from '#lib/domain/stickers.js';
+	import { printDrawingAsSticker } from '#lib/domain/drawing-sticker.js';
+
+	interface HubDrawingOption {
+		key: string;
+		src: string;
+		authorName: string;
+		kind: 'Board' | 'Saved';
+	}
 
 	const POLL_MS = 8_000;
 
@@ -26,6 +34,8 @@
 	let activeSticker = $state<StickerItem | null>(null);
 	let notice = $state('');
 	let error = $state('');
+	let pickingDrawing = $state(false);
+	let hubDrawings = $state<HubDrawingOption[] | null>(null);
 	let recorder: MediaRecorder | null = null;
 	let audioChunks: Blob[] = [];
 
@@ -217,6 +227,78 @@
 			notice = 'Sticker ready! Tap Print to print it.';
 		}
 	}
+
+	async function toggleDrawingPicker() {
+		pickingDrawing = !pickingDrawing;
+		if (!pickingDrawing) return;
+		hubDrawings = null;
+		const [notesRes, savedRes] = await Promise.all([
+			safeFetch('/api/notes'),
+			safeFetch('/api/drawings')
+		]);
+		const items: HubDrawingOption[] = [];
+		if (notesRes.ok) {
+			const notes = (await notesRes.json().catch(() => [])) as Array<{
+				id: string;
+				authorName: string;
+				imageUrl: string | null;
+			}>;
+			for (const n of notes) {
+				if (n.imageUrl) {
+					items.push({
+						key: `note-${n.id}`,
+						src: n.imageUrl,
+						authorName: n.authorName,
+						kind: 'Board'
+					});
+				}
+			}
+		}
+		if (savedRes.ok) {
+			const savedList = (await savedRes.json().catch(() => [])) as Array<{
+				id: string;
+				memberName: string;
+				thumb: string;
+			}>;
+			for (const s of savedList) {
+				if (s.thumb) {
+					items.push({
+						key: `saved-${s.id}`,
+						src: s.thumb,
+						authorName: s.memberName,
+						kind: 'Saved'
+					});
+				}
+			}
+		}
+		hubDrawings = items;
+	}
+
+	async function pickHubDrawing(item: HubDrawingOption, autoPrint: boolean) {
+		if (busy) return;
+		busy = true;
+		error = '';
+		notice = autoPrint
+			? `Printing ${item.authorName}'s drawing...`
+			: `Turning ${item.authorName}'s drawing into a sticker...`;
+		const res = await printDrawingAsSticker(item.src, {
+			authorName: item.authorName,
+			print: autoPrint
+		});
+		busy = false;
+		if (!res.ok) {
+			notice = '';
+			error = res.message;
+			return;
+		}
+		if (res.sticker) {
+			stickers = [res.sticker, ...stickers.filter((s) => s.id !== res.sticker!.id)];
+			activeSticker = res.sticker;
+		}
+		pickingDrawing = false;
+		notice = res.message;
+		void refresh();
+	}
 </script>
 
 <svelte:head><title>Stickers · Home Hub</title></svelte:head>
@@ -328,6 +410,15 @@
 						Preview First
 					</Button>
 				{/if}
+				<Button
+					variant={pickingDrawing ? 'primary' : 'secondary'}
+					size="kid"
+					disabled={busy}
+					onclick={() => void toggleDrawingPicker()}
+					data-testid="sticker-from-drawing"
+				>
+					🎨 From Drawing
+				</Button>
 				<label
 					class="press inline-flex min-h-tap-kid cursor-pointer items-center justify-center gap-3 rounded-card border-2 border-control-line bg-control px-8 text-title font-extrabold text-ink shadow-raised"
 				>
@@ -335,6 +426,63 @@
 					<input type="file" accept="image/*" class="sr-only" onchange={onFilePick} />
 				</label>
 			</div>
+
+			{#if pickingDrawing}
+				<div
+					class="flex flex-col gap-3 rounded-card border-2 border-line bg-surface-sunken p-4"
+					data-testid="sticker-drawing-picker"
+				>
+					<div class="flex items-center justify-between gap-3">
+						<p class="text-body font-extrabold text-ink">Pick a drawing to turn into a sticker</p>
+						<Button variant="ghost" onclick={() => (pickingDrawing = false)}>Close</Button>
+					</div>
+					{#if hubDrawings === null}
+						<p class="text-body text-ink-muted">Loading drawings...</p>
+					{:else if hubDrawings.length === 0}
+						<p class="text-body text-ink-muted" data-testid="sticker-drawing-empty">
+							No drawings on the hub yet. Draw something on the Home board first!
+						</p>
+					{:else}
+						<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+							{#each hubDrawings as item (item.key)}
+								<li class="flex flex-col gap-2 rounded-control border-2 border-line bg-surface p-2">
+									<img
+										src={item.src}
+										alt="Drawing by {item.authorName}"
+										class="aspect-video w-full rounded-chip bg-draw-paper object-contain"
+									/>
+									<div class="flex items-center justify-between gap-2 px-1">
+										<span class="truncate text-caption font-extrabold text-ink">
+											{item.authorName}
+										</span>
+										<span class="text-caption text-ink-muted">{item.kind}</span>
+									</div>
+									<div class="flex gap-2">
+										<Button
+											class="flex-1"
+											disabled={busy}
+											onclick={() => void pickHubDrawing(item, printerReady)}
+											data-testid="sticker-pick-drawing"
+										>
+											{printerReady ? 'Print' : 'Use'}
+										</Button>
+										{#if printerReady}
+											<Button
+												variant="secondary"
+												disabled={busy}
+												onclick={() => void pickHubDrawing(item, false)}
+												data-testid="sticker-preview-drawing"
+											>
+												Preview
+											</Button>
+										{/if}
+									</div>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+			{/if}
 
 			<div class="flex flex-col gap-3">
 				<p class="text-body font-extrabold text-ink-muted">Quick ideas — tap one!</p>
