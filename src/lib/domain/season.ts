@@ -10,6 +10,7 @@ export const SEASONS = [
 	'thanksgiving',
 	'christmas',
 	'christmasday',
+	'winter',
 	'stpatricks',
 	'july4',
 	'birthday'
@@ -61,8 +62,9 @@ export function isThanksgivingWeek(year: number, month: number, day: number): bo
 /**
  * The season for a calendar date (month 1-12). Thanksgiving needs the year (the date moves);
  * without one, November is plain autumn. Christmas starts the day after Thanksgiving (hub-bq6),
- * a week or so ahead of December. A household birthday (hub-6pv.6.10) beats every
- * calendar season, Christmas and Thanksgiving included.
+ * runs through Christmas Day (Dec 25), and transitions into a generic winter theme from Dec 26
+ * through the end of February. A household birthday (hub-6pv.6.10) beats every calendar season,
+ * Christmas, winter and Thanksgiving included.
  */
 export function seasonForDate(
 	month: number,
@@ -76,6 +78,9 @@ export function seasonForDate(
 		const reindeer = day < COUNTDOWN_START ? 0 : day - COUNTDOWN_START + 1;
 		return { season: 'christmas', reindeer, christmasEve: day === 24 };
 	}
+	if ((month === 12 && day > 25) || month === 1 || month === 2) {
+		return { ...NO_SEASON, season: 'winter' };
+	}
 	if (year !== undefined && month === 11 && day > thanksgivingDay(year)) {
 		return { season: 'christmas', reindeer: 0, christmasEve: false };
 	}
@@ -84,11 +89,6 @@ export function seasonForDate(
 	}
 	if (month === 10 && day >= 26) return { ...NO_SEASON, season: 'halloween' };
 	if (month === 11) return { ...NO_SEASON, season: 'autumn' };
-	if (month === 12 && day === 25) return { ...NO_SEASON, season: 'christmasday' };
-	if (month === 12 && day < 25) {
-		const reindeer = day < COUNTDOWN_START ? 0 : day - COUNTDOWN_START + 1;
-		return { season: 'christmas', reindeer, christmasEve: day === 24 };
-	}
 	if (month === 3 && day === 17) return { ...NO_SEASON, season: 'stpatricks' };
 	if (month === 7 && day === 4) return { ...NO_SEASON, season: 'july4' };
 	return NO_SEASON;

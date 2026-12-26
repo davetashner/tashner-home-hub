@@ -81,10 +81,29 @@ describe('spritesFor', () => {
 		expect(snowsOn(on('christmas', { reindeer: 8 }))).toBe(false);
 	});
 
-	it('sets Christmas Day by the tree and a flickering fire', () => {
+	it('sets Christmas Day by the tree and a flickering fire with gentle snow', () => {
 		const ids = spritesFor(on('christmasday')).map((s) => s.id);
 		expect(ids).toEqual(expect.arrayContaining(['tree', 'fireplace']));
 		expect(spritesFor(on('christmasday')).find((s) => s.id === 'fireplace')!.flicker).toBe(true);
+		expect(snowsOn(on('christmasday'))).toBe(true);
+	});
+
+	it('gives winter a snowy grove, snowman, flickering lantern, gliding owl and snowfall', () => {
+		const list = spritesFor(on('winter'));
+		expect(list.map((s) => s.id)).toEqual(
+			expect.arrayContaining([
+				'winter-pine-tall',
+				'winter-pine-short',
+				'winter-snowman',
+				'winter-lantern',
+				'winter-owl'
+			])
+		);
+		expect(list.find((s) => s.id === 'winter-lantern')!.flicker).toBe(true);
+		expect(list.find((s) => s.id === 'winter-owl')!.motion).toBe('fly');
+		const resting = list.filter((s) => s.motion === 'rest');
+		expect(resting.every((s) => s.x.edge === 'right' && s.y.edge === 'bottom')).toBe(true);
+		expect(snowsOn(on('winter'))).toBe(true);
 	});
 
 	it("ends St Patrick's rainbow at a pot of gold, with leprechauns dancing a jig", () => {
