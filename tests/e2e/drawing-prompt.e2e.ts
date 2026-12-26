@@ -143,6 +143,58 @@ test('Start it works across the whole prompt list @J18.16', async ({ page }) => 
 	}
 });
 
+test('AI-assisted Shuffle and Start it work when Studio AI is on @J18.16', async ({ page }) => {
+	ensureHousehold();
+	await page.route('**/api/settings/drawing-prompts', (route) =>
+		route.fulfill({ json: { enabled: true, date: DATE, aiAvailable: true } })
+	);
+	await page.route('**/api/drawings/prompt-ai', async (route) => {
+		const body = route.request().postDataJSON() as { action?: string };
+		if (body.action === 'shuffle') {
+			return route.fulfill({
+				json: {
+					available: true,
+					prompts: [
+						'Draw a sleepy bear floating on a giant pancake',
+						'Draw a tiny fox sailing in a teacup boat'
+					]
+				}
+			});
+		}
+		return route.fulfill({
+			json: {
+				available: true,
+				sketch: {
+					shapes: [
+						{
+							kind: 'curve',
+							points: [
+								[60, 560],
+								[320, 510],
+								[660, 540],
+								[940, 500]
+							]
+						},
+						{ kind: 'stamp', name: 'sun', x: 760, y: 70, w: 120, h: 120 }
+					]
+				}
+			}
+		});
+	});
+	await gotoHydrated(page, '/');
+	await page.getByTestId('note-draw').click();
+	await expect(page.getByTestId('draw-prompt-banner')).toBeVisible();
+	await page.getByTestId('draw-prompt-shuffle').click();
+	await expect(page.getByTestId('draw-prompt-ai-badge')).toBeVisible();
+	await expect(page.getByTestId('draw-prompt')).toContainText('Draw a ');
+
+	const canvas = page.getByTestId('draw-canvas');
+	await page.getByTestId('draw-prompt-start').click();
+	await expect(canvas).not.toHaveAttribute('data-strokes', '0');
+	await page.getByTestId('draw-undo').click();
+	await expect(canvas).toHaveAttribute('data-strokes', '0');
+});
+
 test('no banner when a grown-up has turned prompts off @J18.16', async ({ page }) => {
 	ensureHousehold();
 	await page.route('**/api/settings/drawing-prompts', (route) =>

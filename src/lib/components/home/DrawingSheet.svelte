@@ -1999,10 +1999,18 @@
 	}
 
 	// Daily prompt (hub-cn7.27): a random pick per device and household day that skips recent ones
-	// (hub-2jx); Hide lasts until tomorrow.
+	// (hub-2jx); Hide lasts until tomorrow. When Mac Studio AI is enabled (`drawing-ideas`),
+	// Shuffle prefetches fresh AI ideas and Start it can generate bespoke vector starter sketches.
 	let promptDate = $state<string | null>(null);
 	let prompt = $state<string | null>(null);
 	let promptHidden = $state(false);
+	let aiPromptsAvailable = $state(false);
+	let promptIsAi = $state(false);
+	let shufflingAi = $state(false);
+	let startingAi = $state(false);
+	let aiPromptQueue: string[] = [];
+	let aiSeen: string[] = [];
+	let aiPrefetching = false;
 	const hideKey = (date: string) => `drawing-prompt-hidden:${date}`;
 	const MEMORY_KEY = 'drawing-prompt-memory';
 	let promptMemory: PromptMemory | null = null;
@@ -2016,17 +2024,69 @@
 		}
 		promptMemory = nextPromptMemory(promptMemory, date, shuffle);
 		prompt = promptMemory.prompt;
+		promptIsAi = false;
 		try {
 			localStorage.setItem(MEMORY_KEY, JSON.stringify(promptMemory));
 		} catch {
 			// remembered for this visit only
 		}
 	}
+	async function fetchAiPrompts(date: string): Promise<string[]> {
+		try {
+			const recent = [...(promptMemory?.recent ?? []).slice(-10), ...aiSeen.slice(-10)];
+			const res = await fetch('/api/drawings/prompt-ai', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ action: 'shuffle', date, recent })
+			});
+			if (!res.ok) return [];
+			const body = (await res.json()) as { available?: boolean; prompts?: string[] };
+			if (!body.available || !Array.isArray(body.prompts)) return [];
+			return body.prompts.filter((p) => !aiSeen.includes(p) && p !== prompt);
+		} catch {
+			return [];
+		}
+	}
+	function prefetchAiPrompts(date: string) {
+		if (!aiPromptsAvailable || aiPrefetching || aiPromptQueue.length >= 2) return;
+		aiPrefetching = true;
+		void fetchAiPrompts(date)
+			.then((list) => {
+				for (const p of list) if (!aiPromptQueue.includes(p)) aiPromptQueue.push(p);
+			})
+			.finally(() => (aiPrefetching = false));
+	}
+	async function shufflePrompt() {
+		if (!promptDate) return;
+		if (aiPromptsAvailable) {
+			const buffered = aiPromptQueue.shift();
+			if (buffered) {
+				prompt = buffered;
+				promptIsAi = true;
+				aiSeen = [...aiSeen.slice(-19), buffered];
+				prefetchAiPrompts(promptDate);
+				return;
+			}
+			shufflingAi = true;
+			const fresh = await fetchAiPrompts(promptDate);
+			shufflingAi = false;
+			if (fresh.length > 0) {
+				const [first, ...rest] = fresh;
+				prompt = first;
+				promptIsAi = true;
+				aiSeen = [...aiSeen.slice(-19), first];
+				aiPromptQueue.push(...rest);
+				return;
+			}
+		}
+		choosePrompt(promptDate, true);
+	}
 	function loadPrompt() {
 		void fetch('/api/settings/drawing-prompts')
 			.then(async (res) => {
 				const body = res.ok ? await res.json() : null;
 				if (!body || body.enabled === false || typeof body.date !== 'string') return;
+				aiPromptsAvailable = body.aiAvailable === true;
 				try {
 					promptHidden = localStorage.getItem(hideKey(body.date)) === '1';
 				} catch {
@@ -2034,12 +2094,13 @@
 				}
 				choosePrompt(body.date, false);
 				promptDate = body.date;
+				if (aiPromptsAvailable && !promptHidden) prefetchAiPrompts(body.date);
 			})
 			.catch(() => {});
 	}
 	/**
-	 * Start it (hub-585): the prompt's half-done sketch as ordinary ink, one Undo step. The line
-	 * art is its own chunk (the home bundle has a size budget), fetched as soon as a chip shows.
+	 * Start it (hub-585): puts a half-done starter sketch on the board as ordinary ink (one Undo step).
+	 * Uses Mac Studio AI when enabled for bespoke sketches (falling back to built-in line art).
 	 */
 	let starters: typeof import('#lib/domain/drawing-starters.js') | null = null;
 	let startersLoad: Promise<void> | null = null;
@@ -2053,13 +2114,7 @@
 	$effect(() => {
 		if (prompt && !promptHidden && hasStarter(prompt)) void loadStarters();
 	});
-	async function startPrompt(prompt: string) {
-		if (!starters) await loadStarters();
-		if (!starters) return;
-		const items = starters.starterStrokes(prompt, {
-			w: canvas.width / dpr,
-			h: canvas.height / dpr
-		});
+	function placeStarterItems(items: Stroke[]) {
 		if (!items.length) return;
 		selected = null;
 		syncSel();
@@ -2069,6 +2124,40 @@
 		syncLast();
 		blank = isBlank(strokes);
 		redraw();
+	}
+	async function startPrompt(text: string) {
+		const size = { w: canvas.width / dpr, h: canvas.height / dpr };
+		if (aiPromptsAvailable) {
+			startingAi = true;
+			try {
+				const res = await fetch('/api/drawings/prompt-ai', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ action: 'start', prompt: text })
+				});
+				if (res.ok) {
+					const body = (await res.json()) as {
+						available?: boolean;
+						sketch?: import('#lib/domain/drawing-ai-starter.js').AiStarterSketch;
+					};
+					if (body.available && body.sketch) {
+						const { aiStarterToStrokes } = await import('#lib/domain/drawing-ai-starter.js');
+						const items = aiStarterToStrokes(body.sketch, size);
+						if (items.length) {
+							placeStarterItems(items);
+							return;
+						}
+					}
+				}
+			} catch {
+				// fall through to built-in starter sketch
+			} finally {
+				startingAi = false;
+			}
+		}
+		if (!starters) await loadStarters();
+		if (!starters) return;
+		placeStarterItems(starters.starterStrokes(text, size));
 	}
 	// Grown-up challenges (hub-t27j.11): a kid's own prompt replaces the daily one until done or posted.
 	let challenges = $state<Challenge[]>([]);
@@ -2580,8 +2669,11 @@
 			{@const shown = prompt}
 			<PromptBanner
 				prompt={shown}
-				onstart={hasStarter(shown) ? () => void startPrompt(shown) : null}
-				onshuffle={() => promptDate && choosePrompt(promptDate, true)}
+				ai={promptIsAi}
+				starting={startingAi}
+				shuffling={shufflingAi}
+				onstart={hasStarter(shown) || aiPromptsAvailable ? () => void startPrompt(shown) : null}
+				onshuffle={() => void shufflePrompt()}
 				ondismiss={hidePrompt}
 			/>
 		{/if}
