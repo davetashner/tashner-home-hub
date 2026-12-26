@@ -20,7 +20,13 @@ export interface AiFeature {
  * Features that use the Studio, shown as switches in Settings > AI. Each feature bead adds its
  * entry here (e.g. quick add, hub-rv0.3).
  */
-export const AI_FEATURES: readonly AiFeature[] = [];
+export const AI_FEATURES: readonly AiFeature[] = [
+	{
+		id: 'drawing-ideas',
+		label: 'Drawing ideas & starters',
+		line: 'Invents fresh prompts for Shuffle and custom starter sketches for Start it.'
+	}
+];
 
 export function readAiSettings(db: Db): AiSettings {
 	const row = db.select().from(settings).where(eq(settings.key, KEY)).get();
