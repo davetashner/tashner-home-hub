@@ -323,17 +323,33 @@ export function shapeParts(s: Pick<Shape, 'shape' | 'x0' | 'y0' | 'x1' | 'y1'>):
 				}
 			];
 		case 'star':
-			return [{ kind: 'body', cmds: poly(starPoints(cx, cy, rx, ry, 5, 0.42)) }];
+			return [{ kind: 'body', cmds: poly(starPoints(cx, cy, rx, ry, 5, 0.4)) }];
 		case 'heart':
 			return [
 				{
 					kind: 'body',
 					cmds: [
-						['M', cx, y + h * 0.3],
-						['C', cx, y, x, y, x, y + h * 0.35],
-						['C', x, y + h * 0.62, cx - w * 0.2, y + h * 0.8, cx, y + h],
-						['C', cx + w * 0.2, y + h * 0.8, x + w, y + h * 0.62, x + w, y + h * 0.35],
-						['C', x + w, y, cx, y, cx, y + h * 0.3],
+						['M', cx, y + h * 0.27],
+						[
+							'C',
+							cx - w * 0.08,
+							y + h * 0.02,
+							x + w * 0.02,
+							y + h * 0.02,
+							x + w * 0.02,
+							y + h * 0.34
+						],
+						['C', x + w * 0.02, y + h * 0.64, cx - w * 0.24, y + h * 0.8, cx, y + h * 0.98],
+						[
+							'C',
+							cx + w * 0.24,
+							y + h * 0.8,
+							x + w * 0.98,
+							y + h * 0.64,
+							x + w * 0.98,
+							y + h * 0.34
+						],
+						['C', x + w * 0.98, y + h * 0.02, cx + w * 0.08, y + h * 0.02, cx, y + h * 0.27],
 						['Z']
 					]
 				}
@@ -369,32 +385,43 @@ export function shapeParts(s: Pick<Shape, 'shape' | 'x0' | 'y0' | 'x1' | 'y1'>):
 		}
 		case 'sun': {
 			const rays: PathCmd[] = [];
-			for (let i = 0; i < 8; i++) {
-				const a = (i * Math.PI) / 4;
+			for (let i = 0; i < 12; i++) {
+				const a = (i * Math.PI) / 6;
+				const outer = i % 2 === 0 ? 0.98 : 0.84;
 				rays.push(
-					['M', cx + Math.cos(a) * rx * 0.68, cy + Math.sin(a) * ry * 0.68],
-					['L', cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]
+					['M', cx + Math.cos(a) * rx * 0.62, cy + Math.sin(a) * ry * 0.62],
+					['L', cx + Math.cos(a) * rx * outer, cy + Math.sin(a) * ry * outer]
 				);
 			}
 			return [
-				{ kind: 'body', cmds: [['E', cx, cy, rx * 0.5, ry * 0.5]] },
+				{ kind: 'body', cmds: [['E', cx, cy, rx * 0.44, ry * 0.44]] },
 				{ kind: 'line', cmds: rays }
 			];
 		}
 		case 'flower': {
-			const petals: PathCmd[] = [];
-			for (let i = 0; i < 5; i++) {
-				const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
-				petals.push([
-					'E',
-					cx + Math.cos(a) * rx * 0.55,
-					cy + Math.sin(a) * ry * 0.55,
-					rx * 0.4,
-					ry * 0.4
+			// Continuous 5-petal scalloped blossom outline with no overlapping inner seams.
+			const n = 5;
+			const step = (2 * Math.PI) / n;
+			const base = -Math.PI / 2 - step / 2;
+			const cmds: PathCmd[] = [
+				['M', cx + Math.cos(base) * rx * 0.36, cy + Math.sin(base) * ry * 0.36]
+			];
+			for (let i = 0; i < n; i++) {
+				const a0 = base + i * step;
+				const a1 = a0 + step;
+				cmds.push([
+					'C',
+					cx + Math.cos(a0 + step * 0.14) * rx * 1.12,
+					cy + Math.sin(a0 + step * 0.14) * ry * 1.12,
+					cx + Math.cos(a1 - step * 0.14) * rx * 1.12,
+					cy + Math.sin(a1 - step * 0.14) * ry * 1.12,
+					cx + Math.cos(a1) * rx * 0.36,
+					cy + Math.sin(a1) * ry * 0.36
 				]);
 			}
+			cmds.push(['Z']);
 			return [
-				...petals.map((p): ShapePart => ({ kind: 'body', cmds: [p] })),
+				{ kind: 'body', cmds },
 				{ kind: 'solid', cmds: [['E', cx, cy, rx * 0.22, ry * 0.22]] }
 			];
 		}
@@ -423,20 +450,20 @@ export function shapeParts(s: Pick<Shape, 'shape' | 'x0' | 'y0' | 'x1' | 'y1'>):
 		case 'smiley':
 			return [
 				{ kind: 'body', cmds: [['E', cx, cy, rx, ry]] },
-				{ kind: 'solid', cmds: [['E', cx - rx * 0.35, cy - ry * 0.25, rx * 0.1, ry * 0.12]] },
-				{ kind: 'solid', cmds: [['E', cx + rx * 0.35, cy - ry * 0.25, rx * 0.1, ry * 0.12]] },
+				{ kind: 'solid', cmds: [['E', cx - rx * 0.32, cy - ry * 0.18, rx * 0.09, ry * 0.11]] },
+				{ kind: 'solid', cmds: [['E', cx + rx * 0.32, cy - ry * 0.18, rx * 0.09, ry * 0.11]] },
 				{
 					kind: 'line',
 					cmds: [
-						['M', cx - rx * 0.5, cy + ry * 0.2],
+						['M', cx - rx * 0.46, cy + ry * 0.16],
 						[
 							'C',
-							cx - rx * 0.3,
-							cy + ry * 0.7,
-							cx + rx * 0.3,
-							cy + ry * 0.7,
-							cx + rx * 0.5,
-							cy + ry * 0.2
+							cx - rx * 0.28,
+							cy + ry * 0.64,
+							cx + rx * 0.28,
+							cy + ry * 0.64,
+							cx + rx * 0.46,
+							cy + ry * 0.16
 						]
 					]
 				}

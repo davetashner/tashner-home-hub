@@ -234,6 +234,7 @@
 	import DrawingBrowser from './drawing/DrawingBrowser.svelte';
 	import ArtBook from './drawing/ArtBook.svelte';
 	import ShapePicker from './drawing/ShapePicker.svelte';
+	import LineStylePicker from './drawing/LineStylePicker.svelte';
 	import ColorSizePanel from './drawing/ColorSizePanel.svelte';
 	import ToolRail from './drawing/ToolRail.svelte';
 	import {
@@ -786,6 +787,37 @@
 		gesture = null;
 		lassoClear();
 		syncSel();
+	}
+
+	/** Clone the selected shape or text slightly offset so kids can stamp matching copies easily. */
+	function duplicateSelected() {
+		if (!selected) return;
+		const clone = isText(selected) ? moveText(selected, 28, 28) : moveShape(selected, 28, 28);
+		strokes.push(clone);
+		history = recordAdd(history, clone);
+		selected = clone;
+		count = strokes.length;
+		blank = isBlank(strokes);
+		syncLast();
+		syncSel();
+		redraw();
+	}
+
+	/** Remove the selected shape or text as one undoable step. */
+	function deleteSelected() {
+		if (!selected) return;
+		const i = strokes.indexOf(selected);
+		if (i < 0) return;
+		const before = boardNow();
+		strokes.splice(i, 1);
+		selected = null;
+		gesture = null;
+		history = record(history, { type: 'replace', before, after: boardNow() });
+		count = strokes.length;
+		blank = isBlank(strokes);
+		syncLast();
+		syncSel();
+		redraw();
 	}
 
 	/** The strokes the lasso holds right now, in board order: what later features (animate) build on. */
@@ -2526,30 +2558,32 @@
 	>
 		{#if mainTools}
 			<div
-				class="sticky top-0 z-10 flex w-full flex-wrap gap-3 bg-surface pb-2"
+				class="sticky top-0 z-10 flex w-full flex-col gap-2 bg-surface pb-2"
 				data-testid="draw-topbar"
 			>
-				<button
-					type="button"
-					class="{btn} border-line bg-surface"
-					disabled={!undoable}
-					data-testid="draw-undo"
-					onclick={undo}>Undo</button
-				>
-				<button
-					type="button"
-					class="{btn} border-line bg-surface"
-					disabled={!redoable}
-					data-testid="draw-redo"
-					onclick={redo}>Redo</button
-				>
-				<button
-					type="button"
-					class="{btn} border-line bg-surface"
-					disabled={isFit(view)}
-					data-testid="draw-fit"
-					onclick={() => (view = FIT)}>Fit</button
-				>
+				<div class="grid w-full grid-cols-3 gap-2">
+					{#each [{ id: 'draw-undo', label: 'Undo', disabled: !undoable, onclick: undo, icon: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11' }, { id: 'draw-redo', label: 'Redo', disabled: !redoable, onclick: redo, icon: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13' }, { id: 'draw-fit', label: 'Fit', disabled: isFit(view), onclick: () => (view = FIT), icon: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' }] as act (act.id)}
+						<button
+							type="button"
+							class="flex min-h-tap-kid min-w-tap-kid flex-col items-center justify-center gap-1 rounded-control border-2 border-line bg-surface px-2 text-caption font-extrabold transition-transform duration-75 active:scale-95 disabled:opacity-40"
+							disabled={act.disabled}
+							data-testid={act.id}
+							onclick={act.onclick}
+						>
+							<svg
+								viewBox="0 0 24 24"
+								class="size-6"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"><path d={act.icon} /></svg
+							>
+							<span>{act.label}</span>
+						</button>
+					{/each}
+				</div>
 				{#if monster}
 					<MonsterBar
 						game={monster}
@@ -2921,12 +2955,52 @@
 						/>
 					{:else}
 						<p class="w-full text-body font-extrabold">{SHAPE_LABELS[shapeKind]}</p>
-						<button
-							type="button"
-							class="{btn} border-line bg-surface"
-							data-testid="draw-shape-change"
-							onclick={() => (shapePicking = true)}>Change shape</button
-						>
+						<div class="flex w-full flex-wrap gap-2">
+							<button
+								type="button"
+								class="{btn} flex-1 border-line bg-surface"
+								data-testid="draw-shape-change"
+								onclick={() => (shapePicking = true)}>Change shape</button
+							>
+							{#if sel}
+								<button
+									type="button"
+									class="{btn} border-accent bg-accent-soft"
+									data-testid="draw-duplicate"
+									onclick={duplicateSelected}>Duplicate</button
+								>
+								<button
+									type="button"
+									class="{btn} border-line bg-surface text-danger"
+									data-testid="draw-delete-selected"
+									onclick={deleteSelected}>Delete</button
+								>
+							{/if}
+						</div>
+						<div class="flex flex-wrap gap-3" role="group" aria-label="Fill">
+							{#each [false, true] as f (f)}
+								<button
+									type="button"
+									class="{btn} {filled === f
+										? 'border-accent bg-accent-soft'
+										: 'border-line bg-surface'}"
+									aria-pressed={filled === f}
+									data-testid="draw-fill"
+									data-filled={f}
+									onclick={() => {
+										filled = f;
+										restyle({ filled: f });
+									}}>{f ? 'Filled' : 'Outline'}</button
+								>
+							{/each}
+						</div>
+						<LineStylePicker
+							value={lineStyle}
+							onpick={(v) => {
+								lineStyle = v;
+								restyle({ dash: v === 'solid' ? null : v });
+							}}
+						/>
 					{/if}
 				{:else if rail === 'text'}
 					<TextPanel
@@ -2935,6 +3009,22 @@
 						onsize={setTextSize}
 						ondone={() => finishText(editing?.value ?? '')}
 					/>
+					{#if sel}
+						<div class="flex w-full flex-wrap gap-2">
+							<button
+								type="button"
+								class="{btn} flex-1 border-accent bg-accent-soft"
+								data-testid="draw-duplicate"
+								onclick={duplicateSelected}>Duplicate</button
+							>
+							<button
+								type="button"
+								class="{btn} flex-1 border-line bg-surface text-danger"
+								data-testid="draw-delete-selected"
+								onclick={deleteSelected}>Delete</button
+							>
+						</div>
+					{/if}
 				{:else if rail === 'fill'}
 					<FillStylePicker
 						value={fillStyle}
@@ -3023,29 +3113,32 @@
 		{/if}
 		{#if mainTools}
 			<div
-				class="sticky bottom-0 z-10 mt-auto flex w-full flex-wrap gap-3 bg-surface pt-2"
+				class="sticky bottom-0 z-10 mt-auto flex w-full flex-col gap-2 bg-surface pt-2"
 				data-testid="draw-bottombar"
 			>
-				<button
-					type="button"
-					class="{btn} border-line bg-surface"
-					data-testid="draw-browse"
-					onclick={browse}>My drawings</button
-				>
-				<button
-					type="button"
-					class="{btn} border-line bg-surface"
-					disabled={blank || isDrawing(monster)}
-					data-testid="draw-save"
-					onclick={save}>Save</button
-				>
+				<div class="flex w-full gap-2">
+					<button
+						type="button"
+						class="{btn} flex-1 border-line bg-surface px-3 text-caption"
+						data-testid="draw-browse"
+						onclick={browse}>My drawings</button
+					>
+					<button
+						type="button"
+						class="{btn} flex-1 border-line bg-surface px-3 text-caption"
+						disabled={blank || isDrawing(monster)}
+						data-testid="draw-save"
+						onclick={save}>Save</button
+					>
+				</div>
 				{#if note}
-					<p class="w-full text-body font-extrabold" role="status" data-testid="draw-note">
+					<p class="w-full text-caption font-extrabold" role="status" data-testid="draw-note">
 						{note}
 					</p>
 				{/if}
 				<Button
 					size="kid"
+					class="w-full"
 					disabled={blank || isDrawing(monster)}
 					onclick={() => {
 						chooseFor = 'post';
