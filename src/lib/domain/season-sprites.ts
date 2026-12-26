@@ -19,6 +19,8 @@ export interface Sprite {
 	src: string;
 	/** A second frame crossfaded with the first (a bat's wing flap). */
 	flap?: string;
+	/** Optional real-time 60 FPS canvas rig rendered instead of a static image. */
+	canvas?: 'owl';
 	motion: SpriteMotion;
 	/** Height as a share of the screen's shorter side (vmin), so both orientations fit. */
 	size: number;
@@ -272,12 +274,13 @@ const winter: Sprite[] = [
 	},
 	{
 		id: 'winter-owl',
-		src: `${WINTER}/owl.webp`,
+		src: `${WINTER}/owl-body.webp`,
+		canvas: 'owl',
 		motion: 'fly',
-		size: 8,
+		size: 14.5,
 		x: { edge: 'left', vmin: 0 },
-		y: { edge: 'top', pct: 10 },
-		period: 120,
+		y: { edge: 'top', pct: 6 },
+		period: 115,
 		delay: -14
 	}
 ];

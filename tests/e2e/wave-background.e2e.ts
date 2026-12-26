@@ -161,6 +161,7 @@ test('Winter shows snowy pines, a snowman, a lantern, an owl and snowfall @J0.2'
 				.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)
 		)
 		.toBe(true);
+	await expect(layer.getByTestId('winter-owl-canvas')).toHaveAttribute('data-loaded', 'true');
 });
 
 // hub-6pv.6.5: St Patrick's rainbow, pot of gold and dancing leprechauns.

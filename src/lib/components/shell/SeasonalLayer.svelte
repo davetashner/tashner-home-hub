@@ -1,9 +1,14 @@
 <script lang="ts">
 	import { navClearance, snowsOn, spriteStyle, spritesFor } from '#lib/domain/season-sprites.js';
 	import type { SeasonState } from '#lib/domain/season.js';
+	import SnowyOwl from './SnowyOwl.svelte';
 
 	/** Holiday sprites over the wave (hub-6pv.6.2): transform/opacity only, still when the wave is held. */
-	let { season, still }: { season: SeasonState; still: boolean } = $props();
+	let {
+		season,
+		still,
+		noGpu = false
+	}: { season: SeasonState; still: boolean; noGpu?: boolean } = $props();
 
 	// Images exist only while a season with sprites is showing: nothing loads on a plain day.
 	const sprites = $derived(spritesFor(season));
@@ -50,9 +55,13 @@
 		{#each sprites as s (s.id)}
 			<div class="sprite {s.motion}" class:flip={s.flip} style={spriteStyle(s)} data-sprite={s.id}>
 				<div class="frames" class:flicker={s.flicker}>
-					<img src={s.src} alt="" decoding="async" draggable="false" />
-					{#if s.flap}
-						<img class="flap" src={s.flap} alt="" decoding="async" draggable="false" />
+					{#if s.canvas === 'owl'}
+						<SnowyOwl {still} {noGpu} />
+					{:else}
+						<img src={s.src} alt="" decoding="async" draggable="false" />
+						{#if s.flap}
+							<img class="flap" src={s.flap} alt="" decoding="async" draggable="false" />
+						{/if}
 					{/if}
 				</div>
 			</div>
