@@ -73,28 +73,37 @@ test('prints a sticker from an active drawing, a board drawing, and the Stickers
 	expect(String(uploads[0]?.image_base64)).toMatch(/^data:image\/png;base64,/);
 
 	// 2. Post the drawing to the Home board, zoom it, and print a sticker from the zoomed drawing.
+	const postedPromise = page.waitForResponse(
+		(r) => r.url().endsWith('/api/notes') && r.request().method() === 'POST' && r.ok()
+	);
 	await page.getByTestId('draw-post').click();
 	await page.getByTestId('draw-author').first().click();
-	const noteImage = page.getByTestId('note-image').last();
-	await expect(noteImage).toBeVisible();
-	await noteImage.click();
+	const posted = (await (await postedPromise).json()) as { id: string };
 
-	await expect(page.getByTestId('note-zoom')).toBeVisible();
-	await page.getByTestId('note-zoom-sticker').click();
-	await expect(page.getByTestId('note-zoom-sticker-note')).toHaveText(
-		'Sent to the sticker printer!'
-	);
-	expect(uploads).toHaveLength(2);
-	expect(String(uploads[1]?.image_base64)).toMatch(/^data:image\/png;base64,/);
-	await page.getByTestId('note-zoom-close').click();
+	try {
+		const noteImage = page.getByTestId('note-image').last();
+		await expect(noteImage).toBeVisible();
+		await noteImage.click();
 
-	// 3. Visit Stickers page, pick an existing hub drawing, and print it.
-	await gotoHydrated(page, '/stickers');
-	await page.getByTestId('sticker-from-drawing').click();
-	const picker = page.getByTestId('sticker-drawing-picker');
-	await expect(picker).toBeVisible();
-	await picker.getByTestId('sticker-pick-drawing').first().click();
-	await expect(page.getByTestId('sticker-preview-card')).toBeVisible();
-	expect(uploads).toHaveLength(3);
-	expect(uploads[2]).toMatchObject({ source: 'drawing', print: true });
+		await expect(page.getByTestId('note-zoom')).toBeVisible();
+		await page.getByTestId('note-zoom-sticker').click();
+		await expect(page.getByTestId('note-zoom-sticker-note')).toHaveText(
+			'Sent to the sticker printer!'
+		);
+		expect(uploads).toHaveLength(2);
+		expect(String(uploads[1]?.image_base64)).toMatch(/^data:image\/png;base64,/);
+		await page.getByTestId('note-zoom-close').click();
+
+		// 3. Visit Stickers page, pick an existing hub drawing, and print it.
+		await gotoHydrated(page, '/stickers');
+		await page.getByTestId('sticker-from-drawing').click();
+		const picker = page.getByTestId('sticker-drawing-picker');
+		await expect(picker).toBeVisible();
+		await picker.getByTestId('sticker-pick-drawing').first().click();
+		await expect(page.getByTestId('sticker-preview-card')).toBeVisible();
+		expect(uploads).toHaveLength(3);
+		expect(uploads[2]).toMatchObject({ source: 'drawing', print: true });
+	} finally {
+		await page.request.delete(`/api/notes/${posted.id}`, { data: {} });
+	}
 });
