@@ -52,6 +52,12 @@
 		'draw-blue': 'bg-draw-blue',
 		'draw-purple': 'bg-draw-purple'
 	};
+	const sizeLabel: Record<BrushSize, string> = {
+		thin: 'Thin',
+		medium: 'Medium',
+		thick: 'Thick',
+		marker: 'Big'
+	};
 </script>
 
 {#if colors}
@@ -59,9 +65,9 @@
 		{#each DRAW_COLORS as c (c)}
 			<button
 				type="button"
-				class="size-tap-kid rounded-chip border-4 {swatch[c]} {color === c && !eraser
-					? 'border-accent'
-					: 'border-line'}"
+				class="size-tap-kid rounded-chip border-4 transition-transform duration-75 active:scale-95 {swatch[
+					c
+				]} {color === c && !eraser ? 'scale-105 border-accent shadow-raised' : 'border-line'}"
 				aria-label={c.replace('draw-', '')}
 				aria-pressed={color === c && !eraser}
 				data-testid="draw-color"
@@ -115,6 +121,7 @@
 					style:width="{FIXED_WIDTH * BRUSH_SCALE[b]}px"
 					style:height="{FIXED_WIDTH * BRUSH_SCALE[b]}px"
 				></span>
+				<span class="text-caption leading-none text-ink-muted">{sizeLabel[b]}</span>
 			</button>
 		{/each}
 	</div>

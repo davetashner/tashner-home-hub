@@ -96,51 +96,60 @@ export function extraShapeParts(kind: ExtraShapeKind, b: Box): ShapePart[] {
 		}
 		case 'moon':
 			return body([
-				['M', X(0.85), Y(0.02)],
-				['C', X(0), Y(0), X(0), Y(1), X(0.85), Y(0.98)],
-				['C', X(0.4), Y(0.8), X(0.4), Y(0.2), X(0.85), Y(0.02)],
+				['M', X(0.76), Y(0.06)],
+				['C', X(0.2), Y(0.02), X(0.02), Y(0.32), X(0.08), Y(0.62)],
+				['C', X(0.14), Y(0.92), X(0.52), Y(0.99), X(0.84), Y(0.84)],
+				['C', X(0.52), Y(0.88), X(0.34), Y(0.66), X(0.36), Y(0.42)],
+				['C', X(0.38), Y(0.2), X(0.54), Y(0.1), X(0.76), Y(0.06)],
 				['Z']
 			]);
 		case 'cloud':
 			return body([
-				['M', X(0.22), Y(0.88)],
-				['C', X(0), Y(0.88), X(0), Y(0.5), X(0.2), Y(0.5)],
-				['C', X(0.2), Y(0.2), X(0.5), Y(0.1), X(0.6), Y(0.3)],
-				['C', X(0.75), Y(0.15), X(1), Y(0.3), X(0.9), Y(0.55)],
-				['C', X(1), Y(0.62), X(1), Y(0.88), X(0.8), Y(0.88)],
+				['M', X(0.2), Y(0.84)],
+				['C', X(0.02), Y(0.84), X(0.02), Y(0.52), X(0.19), Y(0.5)],
+				['C', X(0.17), Y(0.24), X(0.42), Y(0.14), X(0.56), Y(0.26)],
+				['C', X(0.68), Y(0.16), X(0.88), Y(0.28), X(0.84), Y(0.49)],
+				['C', X(0.99), Y(0.52), X(0.99), Y(0.84), X(0.8), Y(0.84)],
 				['Z']
 			]);
 		case 'bolt':
 			return body(
 				poly([
-					[X(0.62), Y(0)],
-					[X(0.15), Y(0.56)],
-					[X(0.46), Y(0.56)],
-					[X(0.34), Y(1)],
-					[X(0.85), Y(0.4)],
-					[X(0.54), Y(0.4)],
-					[X(0.78), Y(0)]
+					[X(0.58), Y(0.02)],
+					[X(0.16), Y(0.54)],
+					[X(0.46), Y(0.54)],
+					[X(0.34), Y(0.98)],
+					[X(0.84), Y(0.42)],
+					[X(0.54), Y(0.42)],
+					[X(0.72), Y(0.02)]
 				])
 			);
 		case 'rainbow': {
-			// An outer band closed by the inner arch, with one stripe between.
-			const base = b.y + b.h;
-			const inner = 0.5;
-			const mid = 0.75;
+			// Graceful semi-circular arch with two inner stripes for a classic 3-band rainbow.
+			const base = Y(0.84);
+			const ry = b.h * 0.66;
+			const inner = 0.44;
+			const band1 = 0.8;
+			const band2 = 0.62;
 			return [
 				{
 					kind: 'body',
 					cmds: [
 						['M', b.x, base],
-						...arch(cx, base, b.w / 2, b.h),
+						...arch(cx, base, b.w / 2, ry),
 						['L', cx + (b.w / 2) * inner, base],
-						...archBack(cx, base, (b.w / 2) * inner, b.h * inner),
+						...archBack(cx, base, (b.w / 2) * inner, ry * inner),
 						['Z']
 					]
 				},
 				{
 					kind: 'line',
-					cmds: [['M', cx - (b.w / 2) * mid, base], ...arch(cx, base, (b.w / 2) * mid, b.h * mid)]
+					cmds: [
+						['M', cx - (b.w / 2) * band1, base],
+						...arch(cx, base, (b.w / 2) * band1, ry * band1),
+						['M', cx - (b.w / 2) * band2, base],
+						...arch(cx, base, (b.w / 2) * band2, ry * band2)
+					]
 				}
 			];
 		}
