@@ -81,9 +81,10 @@
 		<Card class="flex flex-col gap-4">
 			<h2 class="text-lead font-bold">Not set up</h2>
 			<p class="text-body text-ink-muted">
-				Set <code>HUB_STICKER_PRINTER_URL</code> (for example,
-				<code>http://mac-studio.local:8765</code>) and optional
-				<code>HUB_STICKER_PRINTER_TOKEN</code> in the hub <code>.env</code>, then restart the hub.
+				Set <code class="break-all">HUB_STICKER_PRINTER_URL</code> (for example,
+				<code class="break-all">http://mac-studio.local:8765</code>) and optional
+				<code class="break-all">HUB_STICKER_PRINTER_TOKEN</code> in the hub
+				<code>.env</code>, then restart the hub.
 			</p>
 		</Card>
 	{:else}
