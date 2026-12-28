@@ -4,11 +4,7 @@
 	import SnowyOwl from './SnowyOwl.svelte';
 
 	/** Holiday sprites over the wave (hub-6pv.6.2): transform/opacity only, still when the wave is held. */
-	let {
-		season,
-		still,
-		noGpu = false
-	}: { season: SeasonState; still: boolean; noGpu?: boolean } = $props();
+	let { season, still }: { season: SeasonState; still: boolean } = $props();
 
 	// Images exist only while a season with sprites is showing: nothing loads on a plain day.
 	const sprites = $derived(spritesFor(season));
@@ -56,7 +52,7 @@
 			<div class="sprite {s.motion}" class:flip={s.flip} style={spriteStyle(s)} data-sprite={s.id}>
 				<div class="frames" class:flicker={s.flicker}>
 					{#if s.canvas === 'owl'}
-						<SnowyOwl {still} {noGpu} />
+						<SnowyOwl {still} />
 					{:else}
 						<img src={s.src} alt="" decoding="async" draggable="false" />
 						{#if s.flap}
