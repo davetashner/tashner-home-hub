@@ -18,7 +18,7 @@
 	 * textures, alternating smooth wingbeats with serene soaring glides. Pauses on `still` or
 	 * `prefers-reduced-motion: reduce`.
 	 */
-	let { still, noGpu = false }: { still: boolean; noGpu?: boolean } = $props();
+	let { still }: { still: boolean } = $props();
 
 	const BODY_SRC = '/seasons/winter/owl-body.webp';
 	const WING_TOP_SRC = '/seasons/winter/owl-wing-top.webp';
@@ -26,7 +26,6 @@
 
 	let canvas: HTMLCanvasElement;
 	let loaded = $state(false);
-	let onScreen = $state(true);
 	let bodyImg: HTMLImageElement | null = null;
 	let topImg: HTMLImageElement | null = null;
 	let underImg: HTMLImageElement | null = null;
@@ -143,19 +142,8 @@
 				loaded = true;
 			})
 			.catch(() => {});
-		let observer: IntersectionObserver | null = null;
-		if (typeof IntersectionObserver !== 'undefined' && canvas) {
-			observer = new IntersectionObserver(
-				(entries) => {
-					onScreen = entries.some((e) => e.isIntersecting);
-				},
-				{ rootMargin: '120px' }
-			);
-			observer.observe(canvas);
-		}
 		return () => {
 			cancelled = true;
-			observer?.disconnect();
 		};
 	});
 
@@ -164,18 +152,24 @@
 		const reduced =
 			typeof window !== 'undefined' &&
 			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (still || reduced || noGpu) {
+		const automated = typeof navigator !== 'undefined' && navigator.webdriver === true;
+		if (still || reduced || automated) {
 			drawOwl(OWL_STILL_TIME_SEC);
 			return;
 		}
-		if (!onScreen) return;
 
+		// Paint immediately so the owl is never blank on entry, then animate at 60 FPS whenever
+		// its CSS-animated container is near or inside the viewport.
+		drawOwl(0.5);
 		let raf = 0;
 		let start = 0;
 		const tick = (now: number) => {
-			if (document.visibilityState === 'visible') {
-				if (!start) start = now;
-				drawOwl((now - start) / 1000);
+			if (document.visibilityState === 'visible' && canvas) {
+				const r = canvas.getBoundingClientRect();
+				if (r.right > -120 && r.left < window.innerWidth + 120) {
+					if (!start) start = now;
+					drawOwl((now - start) / 1000);
+				}
 			}
 			raf = requestAnimationFrame(tick);
 		};

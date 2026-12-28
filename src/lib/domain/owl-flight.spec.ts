@@ -20,7 +20,7 @@ describe('owl-flight 60 FPS kinematics', () => {
 
 		// Mid-flapping phase is at full strength; mid-glide phase rests at zero.
 		expect(flapWeightAt(1.5)).toBe(1);
-		expect(flapWeightAt(OWL_GLIDE_START_SEC + 0.8)).toBe(0);
+		expect(flapWeightAt(OWL_GLIDE_START_SEC + 0.6)).toBe(0);
 		// Periodic wrap matches cleanly.
 		expect(flapWeightAt(1.5 + OWL_CYCLE_SEC)).toBeCloseTo(flapWeightAt(1.5), 5);
 		expect(flapWeightAt(-0.5)).toBeGreaterThanOrEqual(0);

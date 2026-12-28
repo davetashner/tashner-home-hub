@@ -11,12 +11,12 @@ export const OWL_BODY_H = 139;
 export const OWL_BODY_CX = 286;
 export const OWL_BODY_CY = 224;
 
-/** Full flap-then-soar cadence in seconds (4 smooth beats, then a serene soaring glide). */
-export const OWL_CYCLE_SEC = 6.2;
-export const OWL_BEAT_SEC = 1.02;
-export const OWL_GLIDE_START_SEC = 4.08;
+/** Full flap-then-soar cadence in seconds (4 smooth beats, then a brief soaring glide). */
+export const OWL_CYCLE_SEC = 5.2;
+export const OWL_BEAT_SEC = 0.96;
+export const OWL_GLIDE_START_SEC = 3.84;
 /** Still-frame timestamp (used under reduced motion or paused layer): graceful outstretched glide. */
-export const OWL_STILL_TIME_SEC = 4.9;
+export const OWL_STILL_TIME_SEC = 4.55;
 
 export const OWL_WING_SLICES = 32;
 

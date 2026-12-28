@@ -249,7 +249,7 @@
 			<canvas bind:this={canvas} data-palette={palette} data-drawn={drawn}></canvas>
 		{/if}
 		{#if sprites}
-			<SeasonalLayer {season} still={paused || reduced} noGpu={failed} />
+			<SeasonalLayer {season} still={paused || reduced} />
 		{/if}
 	</div>
 {/if}
