@@ -87,13 +87,18 @@
 			error = await errorMessage(res);
 			return;
 		}
-		const body = (await res.json()) as { sticker?: StickerItem; print?: { ok?: boolean } | null };
+		const body = (await res.json()) as {
+			sticker?: StickerItem;
+			print?: { ok?: boolean; mode?: string } | null;
+		};
 		if (body.sticker) {
 			stickers = [body.sticker, ...stickers.filter((s) => s.id !== body.sticker!.id)];
 			activeSticker = body.sticker;
 			prompt = '';
 			notice = body.print?.ok
-				? `Sent "${body.sticker.prompt}" to the sticker printer!`
+				? body.print.mode === 'queued'
+					? `Queued "${body.sticker.prompt}"! Tap the AI button on the printer to print.`
+					: `Sent "${body.sticker.prompt}" to the sticker printer!`
 				: `Ready! Tap Print to print "${body.sticker.prompt}".`;
 		}
 		void refresh();
@@ -115,7 +120,11 @@
 			error = await errorMessage(res);
 			return;
 		}
-		notice = `Printed "${item.prompt}"!`;
+		const body = (await res.json().catch(() => ({}))) as { mode?: string };
+		notice =
+			body.mode === 'queued'
+				? `Queued "${item.prompt}"! Tap the AI button on the printer to print.`
+				: `Printed "${item.prompt}"!`;
 		void refresh();
 	}
 
