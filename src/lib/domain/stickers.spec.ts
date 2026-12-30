@@ -4,6 +4,8 @@ import {
 	formatBatteryLabel,
 	isValidStickerFileKind,
 	printerBadgeLabel,
+	validateCharacterId,
+	validateCharacterName,
 	validateStickerId,
 	validateStickerPrompt
 } from './stickers.js';
@@ -20,6 +22,14 @@ describe('stickers domain', () => {
 		expect(validateStickerId('../secret')).toBeNull();
 		expect(validateStickerId('ab')).toBeNull();
 		expect(validateStickerId(null)).toBeNull();
+
+		expect(validateCharacterId('sparky')).toBe('sparky');
+		expect(validateCharacterId('blue_bear')).toBe('blue_bear');
+		expect(validateCharacterId('../bad')).toBeNull();
+		expect(validateCharacterId('')).toBeNull();
+		expect(validateCharacterName('  Captain   Whiskers  ')).toBe('Captain Whiskers');
+		expect(validateCharacterName('')).toBeNull();
+		expect(validateCharacterName('a'.repeat(49))).toBeNull();
 
 		expect(isValidStickerFileKind('image.png')).toBe(true);
 		expect(isValidStickerFileKind('thermal.png')).toBe(true);

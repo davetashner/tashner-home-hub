@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
 	StickerError,
+	createCharacter,
+	deleteCharacter,
 	deleteSticker,
+	fetchCharacterImage,
 	fetchStickerFile,
 	generateSticker,
+	listCharacters,
 	listStickers,
 	printSticker,
 	stickerResponse,
@@ -146,5 +150,71 @@ describe('sticker-printer server client', () => {
 		});
 		expect(res.status).toBe(409);
 		expect(await res.json()).toEqual({ code: 'failed', message: 'Printer sleeping' });
+	});
+
+	it('manages custom characters and character portraits cleanly', async () => {
+		expect(await listCharacters({ env: {} })).toEqual([]);
+		await expect(
+			createCharacter({ name: '', image_base64: 'A'.repeat(40) }, { env })
+		).rejects.toMatchObject({
+			code: 'invalid'
+		});
+		await expect(
+			createCharacter({ name: 'Sparky', image_base64: 'short' }, { env })
+		).rejects.toMatchObject({
+			code: 'invalid'
+		});
+		await expect(deleteCharacter('../bad', { env })).rejects.toMatchObject({ code: 'invalid' });
+
+		const fetch = mkFetch(async (url) => {
+			if (url.endsWith('/api/characters/sparky/image.png')) {
+				return new Response(new Uint8Array([7, 8, 9]), {
+					headers: { 'content-type': 'image/png' }
+				});
+			}
+			if (url.endsWith('/api/characters')) {
+				return new Response(
+					JSON.stringify({
+						characters: [
+							{
+								id: 'sparky',
+								name: 'Sparky',
+								aliases: ['sparky'],
+								image: 'sparky.png',
+								description: 'blue bear'
+							}
+						],
+						character: {
+							id: 'sparky',
+							name: 'Sparky',
+							aliases: ['sparky'],
+							image: 'sparky.png',
+							description: 'blue bear'
+						},
+						masked: true
+					})
+				);
+			}
+			return new Response(JSON.stringify({ ok: true }));
+		});
+
+		expect(await listCharacters({ env, fetch })).toHaveLength(1);
+		await expect(
+			createCharacter(
+				{
+					name: 'Sparky',
+					description: 'blue bear',
+					image_base64: 'data:image/jpeg;base64,' + 'A'.repeat(40),
+					remove_background: true
+				},
+				{ env, fetch }
+			)
+		).resolves.toMatchObject({ masked: true });
+		await expect(deleteCharacter('sparky', { env, fetch })).resolves.toMatchObject({ ok: true });
+
+		const imgRes = await fetchCharacterImage('sparky', { env, fetch });
+		expect(imgRes.status).toBe(200);
+		expect((await fetchCharacterImage('../bad', { env, fetch })).status).toBe(404);
+		expect((await fetchCharacterImage('sparky', { env: {}, fetch })).status).toBe(503);
 	});
 });

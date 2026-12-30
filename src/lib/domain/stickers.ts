@@ -68,6 +68,14 @@ export interface StickerItem {
 	print_count: number;
 }
 
+export interface StickerCharacter {
+	id: string;
+	name: string;
+	aliases: string[];
+	image: string;
+	description: string;
+}
+
 export interface QuickIdea {
 	emoji: string;
 	label: string;
@@ -86,6 +94,7 @@ export const QUICK_IDEAS: readonly QuickIdea[] = [
 ];
 
 export const STICKER_ID_PATTERN = /^[a-zA-Z0-9_-]{4,64}$/;
+export const CHARACTER_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 export const STICKER_FILE_KINDS: ReadonlySet<string> = new Set<StickerFileKind>([
 	'image.png',
 	'thermal.png',
@@ -102,6 +111,18 @@ export function validateStickerPrompt(raw: unknown): string | null {
 export function validateStickerId(raw: unknown): string | null {
 	if (typeof raw !== 'string') return null;
 	return STICKER_ID_PATTERN.test(raw) ? raw : null;
+}
+
+export function validateCharacterId(raw: unknown): string | null {
+	if (typeof raw !== 'string') return null;
+	return CHARACTER_ID_PATTERN.test(raw) ? raw : null;
+}
+
+export function validateCharacterName(raw: unknown): string | null {
+	if (typeof raw !== 'string') return null;
+	const cleaned = raw.trim().replace(/\s+/g, ' ');
+	if (cleaned.length < 1 || cleaned.length > 48) return null;
+	return cleaned;
 }
 
 export function isValidStickerFileKind(raw: unknown): raw is StickerFileKind {

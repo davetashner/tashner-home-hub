@@ -6,8 +6,11 @@
 import { json } from '@sveltejs/kit';
 import {
 	isValidStickerFileKind,
+	validateCharacterId,
+	validateCharacterName,
 	validateStickerId,
 	validateStickerPrompt,
+	type StickerCharacter,
 	type StickerItem,
 	type StickerStatusPayload
 } from '#lib/domain/stickers.js';
@@ -233,6 +236,83 @@ export async function transcribeStickerAudio(
 		throw new StickerError('failed', msg);
 	}
 	return body;
+}
+
+export async function listCharacters(deps: StickerDeps = {}): Promise<StickerCharacter[]> {
+	try {
+		const raw = (await callJson(
+			'/api/characters',
+			{ method: 'GET', timeout: TIMEOUT.list },
+			deps
+		)) as {
+			characters?: unknown;
+		};
+		return Array.isArray(raw?.characters) ? (raw.characters as StickerCharacter[]) : [];
+	} catch {
+		return [];
+	}
+}
+
+export async function createCharacter(
+	input: {
+		name: unknown;
+		image_base64: unknown;
+		description?: unknown;
+		aliases?: unknown;
+		remove_background?: unknown;
+	},
+	deps: StickerDeps = {}
+): Promise<unknown> {
+	const name = validateCharacterName(input.name);
+	if (!name) throw new StickerError('invalid', 'Character name is required (1–48 characters)');
+	if (typeof input.image_base64 !== 'string' || input.image_base64.length < 32)
+		throw new StickerError('invalid', 'Character photo is required');
+	const body: Record<string, unknown> = {
+		name,
+		image_base64: input.image_base64,
+		remove_background: input.remove_background !== false
+	};
+	if (typeof input.description === 'string' && input.description.trim()) {
+		body.description = input.description.trim().slice(0, 240);
+	}
+	if (Array.isArray(input.aliases) || typeof input.aliases === 'string') {
+		body.aliases = input.aliases;
+	}
+	return callJson('/api/characters', { method: 'POST', body, timeout: TIMEOUT.print }, deps);
+}
+
+export async function deleteCharacter(id: unknown, deps: StickerDeps = {}): Promise<unknown> {
+	const cleanId = validateCharacterId(id);
+	if (!cleanId) throw new StickerError('invalid', 'Invalid character id');
+	return callJson(
+		`/api/characters/${encodeURIComponent(cleanId)}`,
+		{ method: 'DELETE', timeout: TIMEOUT.status },
+		deps
+	);
+}
+
+export async function fetchCharacterImage(id: unknown, deps: StickerDeps = {}): Promise<Response> {
+	const cleanId = validateCharacterId(id);
+	if (!cleanId) return new Response('Not found', { status: 404 });
+	const t = target(deps.env ?? process.env);
+	if (!t) return new Response('Not configured', { status: 503 });
+	let res: Response;
+	try {
+		res = await (deps.fetch ?? fetch)(
+			`${t.url}/api/characters/${encodeURIComponent(cleanId)}/image.png`,
+			{ method: 'GET', headers: headers(t.token), signal: AbortSignal.timeout(TIMEOUT.file) }
+		);
+	} catch {
+		return new Response('Unreachable', { status: 502 });
+	}
+	if (!res.ok) return new Response('Not found', { status: res.status });
+	return new Response(res.body, {
+		status: 200,
+		headers: {
+			'content-type': res.headers.get('content-type') ?? 'image/png',
+			'cache-control': 'no-cache'
+		}
+	});
 }
 
 export async function fetchStickerFile(
