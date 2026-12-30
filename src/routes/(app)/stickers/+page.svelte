@@ -8,6 +8,7 @@
 	import {
 		QUICK_IDEAS,
 		printerBadgeLabel,
+		type StickerCharacter,
 		type StickerItem,
 		type StickerStatusPayload
 	} from '#lib/domain/stickers.js';
@@ -24,6 +25,7 @@
 
 	let status = $state<StickerStatusPayload | null>(null);
 	let stickers = $state<StickerItem[]>([]);
+	let characters = $state<StickerCharacter[]>([]);
 	let prompt = $state('');
 	let selectedStyle = $state('coloring');
 	let thermalView = $state(true);
@@ -36,6 +38,13 @@
 	let error = $state('');
 	let pickingDrawing = $state(false);
 	let hubDrawings = $state<HubDrawingOption[] | null>(null);
+	let addingCharacter = $state(false);
+	let charName = $state('');
+	let charDescription = $state('');
+	let charRemoveBg = $state(true);
+	let charPreviewUrl = $state('');
+	let charSaving = $state(false);
+	let charCacheBust = $state(0);
 	let recorder: MediaRecorder | null = null;
 	let audioChunks: Blob[] = [];
 
@@ -50,10 +59,11 @@
 		const res = await safeFetch('/api/stickers');
 		if (!res.ok) return;
 		const data = (await res.json().catch(() => null)) as
-			(StickerStatusPayload & { stickers?: StickerItem[] }) | null;
+			(StickerStatusPayload & { stickers?: StickerItem[]; characters?: StickerCharacter[] }) | null;
 		if (!data) return;
 		status = data;
 		stickers = Array.isArray(data.stickers) ? data.stickers : [];
+		characters = Array.isArray(data.characters) ? data.characters : [];
 		if (data.settings?.default_style && !styles.some((s) => s.id === selectedStyle)) {
 			selectedStyle = data.settings.default_style;
 		}
@@ -299,6 +309,114 @@
 		notice = res.message;
 		void refresh();
 	}
+
+	function insertCharacterName(name: string) {
+		const trimmed = prompt.trim();
+		prompt = trimmed ? `${trimmed} ${name} ` : `${name} `;
+	}
+
+	async function fileToResizedDataUrl(file: File, maxDim = 1200): Promise<string> {
+		const rawUrl = await new Promise<string>((resolveUrl, rejectUrl) => {
+			const reader = new FileReader();
+			reader.onload = () => resolveUrl(String(reader.result ?? ''));
+			reader.onerror = () => rejectUrl(new Error('read failed'));
+			reader.readAsDataURL(file);
+		});
+		if (typeof document === 'undefined') return rawUrl;
+		return new Promise<string>((resolveOut) => {
+			const img = new Image();
+			img.onload = () => {
+				const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+				const w = Math.max(1, Math.round(img.width * scale));
+				const h = Math.max(1, Math.round(img.height * scale));
+				const canvas = document.createElement('canvas');
+				canvas.width = w;
+				canvas.height = h;
+				const ctx = canvas.getContext('2d');
+				if (!ctx) {
+					resolveOut(rawUrl);
+					return;
+				}
+				ctx.drawImage(img, 0, 0, w, h);
+				resolveOut(canvas.toDataURL('image/jpeg', 0.9));
+			};
+			img.onerror = () => resolveOut(rawUrl);
+			img.src = rawUrl;
+		});
+	}
+
+	async function onCharacterPhotoPick(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		error = '';
+		try {
+			charPreviewUrl = await fileToResizedDataUrl(file, 1200);
+			if (!charName.trim()) {
+				const guess = file.name
+					.replace(/\.[^.]+$/, '')
+					.replace(/[_-]+/g, ' ')
+					.trim();
+				if (guess && !/^(img|dsc|pxl|image|photo)\s*\d*/i.test(guess)) {
+					charName = guess.slice(0, 48);
+				}
+			}
+		} catch {
+			error = 'Could not read that photo.';
+		}
+	}
+
+	async function saveCharacter() {
+		const cleanName = charName.trim();
+		if (!cleanName || !charPreviewUrl || charSaving) return;
+		charSaving = true;
+		error = '';
+		notice = `Saving character "${cleanName}"...`;
+		const res = await safeFetch('/api/stickers/characters', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({
+				name: cleanName,
+				description: charDescription.trim(),
+				image_base64: charPreviewUrl,
+				remove_background: charRemoveBg
+			})
+		});
+		charSaving = false;
+		if (!res.ok) {
+			notice = '';
+			error = await errorMessage(res);
+			return;
+		}
+		const body = (await res.json().catch(() => ({}))) as {
+			character?: StickerCharacter;
+			masked?: boolean;
+		};
+		if (body.character) {
+			characters = [...characters.filter((c) => c.id !== body.character!.id), body.character];
+			charCacheBust = Date.now();
+		}
+		charName = '';
+		charDescription = '';
+		charPreviewUrl = '';
+		addingCharacter = false;
+		notice = `Saved character "${cleanName}"! Say or type "${cleanName}" in any sticker idea.`;
+		void refresh();
+	}
+
+	async function removeCharacter(ch: StickerCharacter) {
+		error = '';
+		const res = await safeFetch(`/api/stickers/characters/${encodeURIComponent(ch.id)}`, {
+			method: 'DELETE'
+		});
+		if (!res.ok) {
+			error = await errorMessage(res);
+			return;
+		}
+		characters = characters.filter((c) => c.id !== ch.id);
+		notice = `Removed character "${ch.name}".`;
+	}
 </script>
 
 <svelte:head><title>Stickers · Home Hub</title></svelte:head>
@@ -483,6 +601,142 @@
 					{/if}
 				</div>
 			{/if}
+
+			<div class="flex flex-col gap-3" data-testid="sticker-characters-section">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<p class="text-body font-extrabold text-ink-muted">
+						Characters ({characters.length}) — tap one to add to your idea!
+					</p>
+					<Button
+						variant={addingCharacter ? 'primary' : 'secondary'}
+						onclick={() => (addingCharacter = !addingCharacter)}
+						data-testid="sticker-add-character-toggle"
+					>
+						{addingCharacter ? 'Close' : '+ Add Character'}
+					</Button>
+				</div>
+
+				{#if addingCharacter}
+					<div
+						class="flex flex-col gap-4 rounded-card border-2 border-line bg-surface-sunken p-4"
+						data-testid="sticker-add-character-form"
+					>
+						<p class="text-body font-extrabold text-ink">
+							Teach the printer a new character from a photo
+						</p>
+						<div class="flex flex-wrap items-start gap-4">
+							<label
+								class="press flex size-28 shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-card border-2 border-dashed border-control-line bg-draw-paper text-center text-caption font-extrabold text-ink-muted"
+								data-testid="sticker-character-photo-label"
+							>
+								{#if charPreviewUrl}
+									<img
+										src={charPreviewUrl}
+										alt="Character preview"
+										class="size-full object-contain"
+									/>
+								{:else}
+									<span>📷</span>
+									<span>Pick Photo</span>
+								{/if}
+								<input
+									type="file"
+									accept="image/*"
+									class="sr-only"
+									onchange={onCharacterPhotoPick}
+									data-testid="sticker-character-photo-input"
+								/>
+							</label>
+							<div class="flex min-w-0 flex-1 flex-col gap-3">
+								<input
+									type="text"
+									bind:value={charName}
+									maxlength={48}
+									placeholder="Character name (e.g. Sparky)"
+									aria-label="Character name"
+									disabled={charSaving}
+									data-testid="sticker-character-name"
+									class="min-h-tap w-full rounded-control border-2 border-control-line bg-surface px-4 text-body font-bold text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+								/>
+								<input
+									type="text"
+									bind:value={charDescription}
+									maxlength={240}
+									placeholder="Short description, optional (e.g. green clay snowman with orange fingers)"
+									aria-label="Character description"
+									disabled={charSaving}
+									data-testid="sticker-character-description"
+									class="min-h-tap w-full rounded-control border-2 border-control-line bg-surface px-4 text-body font-bold text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+								/>
+								<label class="inline-flex items-center gap-2 text-body font-bold text-ink">
+									<input
+										type="checkbox"
+										bind:checked={charRemoveBg}
+										disabled={charSaving}
+										class="size-5 accent-accent"
+									/>
+									<span>Remove photo background automatically</span>
+								</label>
+								<div class="flex flex-wrap gap-3">
+									<Button
+										onclick={saveCharacter}
+										disabled={charSaving || !charName.trim() || !charPreviewUrl}
+										data-testid="sticker-character-save"
+									>
+										{charSaving ? 'Saving...' : 'Save Character'}
+									</Button>
+									<Button
+										variant="secondary"
+										disabled={charSaving}
+										onclick={() => {
+											addingCharacter = false;
+											charName = '';
+											charDescription = '';
+											charPreviewUrl = '';
+										}}
+									>
+										Cancel
+									</Button>
+								</div>
+							</div>
+						</div>
+					</div>
+				{/if}
+
+				{#if characters.length > 0}
+					<ul class="flex flex-wrap gap-3" data-testid="sticker-character-list">
+						{#each characters as ch (ch.id)}
+							<li
+								class="flex items-center gap-2 rounded-control border-2 border-control-line bg-control p-1.5 pr-3 shadow-raised"
+							>
+								<button
+									type="button"
+									onclick={() => insertCharacterName(ch.name)}
+									class="press flex items-center gap-2 text-left"
+								>
+									<img
+										src={`/api/stickers/characters/${encodeURIComponent(ch.id)}/image.png${charCacheBust ? `?t=${charCacheBust}` : ''}`}
+										alt={ch.name}
+										loading="lazy"
+										class="size-10 rounded-control border border-line bg-draw-paper object-contain"
+									/>
+									<span class="text-body font-extrabold text-ink">{ch.name}</span>
+								</button>
+								{#if page.data.adult === true}
+									<button
+										type="button"
+										aria-label={`Remove ${ch.name}`}
+										onclick={() => void removeCharacter(ch)}
+										class="ml-1 inline-flex size-7 items-center justify-center rounded-control text-caption font-extrabold text-ink-muted hover:bg-surface-sunken hover:text-danger"
+									>
+										×
+									</button>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
 
 			<div class="flex flex-col gap-3">
 				<p class="text-body font-extrabold text-ink-muted">Quick ideas — tap one!</p>
