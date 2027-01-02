@@ -5,6 +5,10 @@ import { expectTappable } from './tap';
 import { gotoHydrated, reloadHydrated } from './hydrated';
 import { trackMember } from './cleanup';
 
+// Page routes must see every request: once a service worker takes control mid-test, the stubbed
+// tap can bypass page.route, so the refusal (and its gentle message) never happens.
+test.use({ serviceWorkers: 'block' });
+
 interface Seed {
 	name: string;
 	memberId: string;

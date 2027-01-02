@@ -3,9 +3,18 @@ allowBuilds:
   better-sqlite3: true
   esbuild: false
 
-# Patch domutils <=4.0.2 (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr) under dev-only postcss-html -> htmlparser2.
+# Patch dev-only transitive advisories where upstream parents still pin vulnerable ranges:
+# - domutils <=4.0.2 (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr) under postcss-html -> htmlparser2
+# - minimatch 10.2.6 (CVE-2026-118764 / GHSA-g3hv-75wg-m249, CVE-2026-140006 / GHSA-c859-jr93-m5j4)
+#   under @stryker-mutator/core (even latest 10.3.0 pins ~10.2.4; Stryker only uses Minimatch/minimatch APIs unchanged in v11)
+# - qs 6.15.1 (GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx, GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw)
+#   under @stryker-mutator/core -> typed-rest-client (same-major 6.x bump)
+# - esbuild 0.18.20 (GHSA-67mh-4wv8-2f99) under drizzle-kit -> @esbuild-kit/esm-loader -> @esbuild-kit/core-utils
 overrides:
   domutils: '>=4.1.0'
+  '@stryker-mutator/core>minimatch': '>=11.0.8'
+  'typed-rest-client>qs': '>=6.16.1'
+  '@esbuild-kit/core-utils>esbuild': '^0.25.12'
 
 # braces <=3.0.3 ReDoS/stack exhaustion (GHSA-vfj7-8cjw-p6xm), no patched release exists.
 # Reached only via the dev-only stylelint -> micromatch glob matching on patterns we author

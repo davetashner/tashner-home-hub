@@ -3,6 +3,8 @@ import { seedKid } from './kid';
 import { expectTappable } from './tap';
 import { gotoHydrated } from './hydrated';
 
+test.use({ serviceWorkers: 'block' });
+
 /**
  * A kid with chores: the kid screen only lists kids who have something to do, and the shared test
  * database holds other kids' chores. The chore seed leaves the kid with 2 stars (see kid.ts).
@@ -14,9 +16,22 @@ async function practiceKid(page: Page, label: string) {
 	return memberId;
 }
 
-const balance = async (page: Page, id: string) =>
-	((await (await page.request.get(`/api/members/${id}/stars`)).json()) as { balance: number })
-		.balance;
+/**
+ * Polled inside `expect.poll`: Node's 5 s default keep-alive timeout can close a pooled socket
+ * right as Playwright reuses it (`read ECONNRESET`), so close polled connections and let `poll`
+ * retry transient transport resets instead of aborting immediately.
+ */
+const balance = async (page: Page, id: string): Promise<number | null> => {
+	try {
+		const res = await page.request.get(`/api/members/${id}/stars`, {
+			headers: { connection: 'close' }
+		});
+		if (!res.ok()) return null;
+		return ((await res.json()) as { balance: number }).balance;
+	} catch {
+		return null;
+	}
+};
 
 test('A kid logs reading and the star lands at once, up to the daily cap @J1.12', async ({
 	page
@@ -85,7 +100,11 @@ test('A kid takes back a logged session within the undo window @J1.13', async ({
 	await undo.click();
 	await expect(page.getByTestId('practice-today')).toContainText('Today: 0 stars');
 	await expect.poll(() => balance(page, id)).toBe(START);
-	const summary = (await (await page.request.get(`/api/members/${id}/practice-logs`)).json()) as {
+	const summary = (await (
+		await page.request.get(`/api/members/${id}/practice-logs`, {
+			headers: { connection: 'close' }
+		})
+	).json()) as {
 		minutesToday: number;
 	}[];
 	expect(summary.every((s) => s.minutesToday === 0)).toBe(true);

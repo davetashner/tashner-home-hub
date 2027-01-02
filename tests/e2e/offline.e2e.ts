@@ -101,35 +101,41 @@ test('screens render from saved copies offline and a queued tap is delivered onc
 	expect(((await again.json()) as { pending: number }).pending).toBe(3);
 });
 
-test('one child whose chores will not load does not blank the other kids @J0.5', async ({
-	page
-}, info) => {
-	const s = await seed(page, `${info.project.name}-partial`);
-	await signInAsAdult(page, s.adult);
-	const other = await (
-		await page.request.post('/api/members', {
-			data: { name: `Flaky ${Date.now() % 1e9}`, role: 'child', color: 'member-4', avatar: '🦊' }
-		})
-	).json();
-	trackMember(other.id);
-	await page.request.post('/api/chores', {
-		data: {
-			title: 'Feed fish',
-			icon: '🐟',
-			stars: 1,
-			timeOfDay: 'morning',
-			memberIds: [other.id],
-			schedule: { type: 'daily' },
-			requiresApproval: true
-		}
-	});
-	await page.context().clearCookies();
-	await page.route(`**/api/members/${other.id}/chores?*`, (route) => route.abort());
+test.describe('partial chore load', () => {
+	// Page routes must see the aborted chores fetch: a service worker that activates mid-test
+	// answers it from the real server, so the partial-load note never appears.
+	test.use({ serviceWorkers: 'block' });
 
-	await page.goto(`/chores?member=${s.memberId}`);
-	await expect(card(page)).toBeVisible();
-	await expect(page.getByText('No one is here yet')).toHaveCount(0);
-	await expect(page.getByTestId('partial-note')).toBeVisible();
+	test('one child whose chores will not load does not blank the other kids @J0.5', async ({
+		page
+	}, info) => {
+		const s = await seed(page, `${info.project.name}-partial`);
+		await signInAsAdult(page, s.adult);
+		const other = await (
+			await page.request.post('/api/members', {
+				data: { name: `Flaky ${Date.now() % 1e9}`, role: 'child', color: 'member-4', avatar: '🦊' }
+			})
+		).json();
+		trackMember(other.id);
+		await page.request.post('/api/chores', {
+			data: {
+				title: 'Feed fish',
+				icon: '🐟',
+				stars: 1,
+				timeOfDay: 'morning',
+				memberIds: [other.id],
+				schedule: { type: 'daily' },
+				requiresApproval: true
+			}
+		});
+		await page.context().clearCookies();
+		await page.route(`**/api/members/${other.id}/chores?*`, (route) => route.abort());
+
+		await page.goto(`/chores?member=${s.memberId}`);
+		await expect(card(page)).toBeVisible();
+		await expect(page.getByText('No one is here yet')).toHaveCount(0);
+		await expect(page.getByTestId('partial-note')).toBeVisible();
+	});
 });
 
 test('a routine step tapped offline survives a reload and is saved once back online @J2.3', async ({

@@ -23,14 +23,17 @@ describe('starters', () => {
 		expect(starterPaths('Draw something with no starter')).toBeNull();
 	});
 	it('stay on the page', () => {
-		for (const p of STARTER_PROMPTS)
-			for (const run of starterPaths(p)!.flatMap(flattenPath))
-				for (const [x, y] of run) {
-					expect(x, p).toBeGreaterThanOrEqual(0);
-					expect(x, p).toBeLessThanOrEqual(PAGE_SIZE.w);
-					expect(y, p).toBeGreaterThanOrEqual(0);
-					expect(y, p).toBeLessThanOrEqual(PAGE_SIZE.h);
-				}
+		// One assertion per prompt: an expect() per sampled point is slow enough to time out under load.
+		for (const p of STARTER_PROMPTS) {
+			const points = starterPaths(p)!.flatMap(flattenPath).flat();
+			expect(points.length, p).toBeGreaterThan(0);
+			const onPage = ([x, y]: (typeof points)[number]) =>
+				x >= 0 && x <= PAGE_SIZE.w && y >= 0 && y <= PAGE_SIZE.h;
+			expect(
+				points.filter((pt) => !onPage(pt)),
+				p
+			).toEqual([]);
+		}
 	});
 });
 

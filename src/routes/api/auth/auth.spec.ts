@@ -4,9 +4,17 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 type Handler = (event: never) => Promise<Response> | Response;
-let login: Handler, logout: Handler, setPin: Handler;
-let db: typeof import('#lib/server/db/index.js');
-let auth: typeof import('#lib/server/auth.js');
+
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'hub-auth-'));
+process.env.HUB_SECRET_KEY = Buffer.alloc(32, 3).toString('base64');
+
+// Loaded here, not in beforeAll: on a busy machine the module graph can outlast the hook time limit.
+const db = await import('#lib/server/db/index.js');
+const auth = await import('#lib/server/auth.js');
+const login = (await import('./pin/+server.js')).POST as Handler;
+const logout = (await import('./logout/+server.js')).POST as Handler;
+const setPin = (await import('../members/[id]/pin/+server.js')).POST as Handler;
+const { hashPin } = await import('#lib/server/domain/pin.js');
 
 class FakeCookies {
 	jar = new Map<string, { value: string; opts: Record<string, unknown> }>();
@@ -46,15 +54,7 @@ const call = async (h: Handler, e: object) => {
 	}
 };
 
-beforeAll(async () => {
-	process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'hub-auth-'));
-	process.env.HUB_SECRET_KEY = Buffer.alloc(32, 3).toString('base64');
-	db = await import('#lib/server/db/index.js');
-	auth = await import('#lib/server/auth.js');
-	login = (await import('./pin/+server.js')).POST as Handler;
-	logout = (await import('./logout/+server.js')).POST as Handler;
-	setPin = (await import('../members/[id]/pin/+server.js')).POST as Handler;
-	const { hashPin } = await import('#lib/server/domain/pin.js');
+beforeAll(() => {
 	db.getDb()
 		.insert(db.schema.members)
 		.values([
