@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';
 import { ensureHousehold, signInAsAdult } from './adult';
 import { trackMember } from './cleanup';
@@ -51,6 +51,47 @@ async function seedMissed(page: Page, label: string) {
 	};
 }
 
+/**
+ * Reads the slingshot pouch's viewport coordinates once the full-screen canvas has settled.
+ * Right after a navigation, the shell's `.page-enter` transform animation temporarily contains
+ * `position: fixed` overlays inside `<main>`; once it finishes, the dialog snaps to the viewport
+ * and `ResizeObserver` updates `data-anchor-x`/`data-anchor-y`.
+ */
+async function settledAnchor(canvas: Locator): Promise<{ x: number; y: number }> {
+	await expect
+		.poll(() =>
+			canvas.evaluate((el) => {
+				const enter = el.closest('.page-enter');
+				if (enter && enter.getAnimations().some((a) => a.playState !== 'finished')) return false;
+				const r = el.getBoundingClientRect();
+				return (
+					Math.abs(r.left) < 1 &&
+					Math.abs(r.top) < 1 &&
+					Math.abs(r.width - window.innerWidth) < 1 &&
+					Math.abs(r.height - window.innerHeight) < 1 &&
+					Boolean(el.dataset.anchorX) &&
+					Boolean(el.dataset.anchorY)
+				);
+			})
+		)
+		.toBe(true);
+	// Let ResizeObserver deliver the post-snap dimensions and update `data-anchor-*`.
+	return canvas.evaluate(
+		(el) =>
+			new Promise<{ x: number; y: number }>((resolve) =>
+				requestAnimationFrame(() =>
+					requestAnimationFrame(() => {
+						const r = el.getBoundingClientRect();
+						resolve({
+							x: r.left + Number(el.dataset.anchorX),
+							y: r.top + Number(el.dataset.anchorY)
+						});
+					})
+				)
+			)
+	);
+}
+
 test('Games tab opens Space Junk: pick level 1, fire, restart, back to levels @J14.4', async ({
 	page
 }) => {
@@ -73,9 +114,7 @@ test('Games tab opens Space Junk: pick level 1, fire, restart, back to levels @J
 	for (const id of ['sj-pause', 'sj-restart', 'sj-back'])
 		await expectTappable(page.getByTestId(id), 96);
 
-	const box = (await canvas.boundingBox())!;
-	const ax = box.x + Number(await canvas.getAttribute('data-anchor-x'));
-	const ay = box.y + Number(await canvas.getAttribute('data-anchor-y'));
+	const { x: ax, y: ay } = await settledAnchor(canvas);
 	await page.mouse.move(ax, ay);
 	await page.mouse.down();
 	// A full, quick pull back to the left: the same motion as a tab swipe, which must not leave the game.
@@ -109,12 +148,10 @@ test('a stored win unlocks the next level; an used-up level shows the end card @
 	// Menu pauses: a shot fired just before stays frozen, and a pull is ignored while paused.
 	const cv = page.getByTestId('space-junk-canvas');
 	await expect(cv).not.toHaveAttribute('data-junkbots', '0');
-	const b0 = (await cv.boundingBox())!;
-	const px0 = b0.x + Number(await cv.getAttribute('data-anchor-x'));
-	const py0 = b0.y + Number(await cv.getAttribute('data-anchor-y'));
+	const { x: px0, y: py0 } = await settledAnchor(cv);
 	await page.mouse.move(px0, py0);
 	await page.mouse.down();
-	await page.mouse.move(px0 - 20, py0 - 60, { steps: 3 });
+	await page.mouse.move(px0 + 30, py0 - 60, { steps: 3 });
 	await page.mouse.up();
 	await page.getByTestId('sj-pause').click();
 	await expect(page.getByTestId('sj-menu')).toBeVisible();
@@ -131,14 +168,12 @@ test('a stored win unlocks the next level; an used-up level shows the end card @
 	// Spend every Junkbot on shots straight into the ground: the level is lost.
 	const canvas = page.getByTestId('space-junk-canvas');
 	await expect(canvas).not.toHaveAttribute('data-junkbots', '0');
-	const box = (await canvas.boundingBox())!;
-	const ax = box.x + Number(await canvas.getAttribute('data-anchor-x'));
-	const ay = box.y + Number(await canvas.getAttribute('data-anchor-y'));
+	const { x: ax, y: ay } = await settledAnchor(canvas);
 	for (let n = Number(await canvas.getAttribute('data-junkbots')); n > 0; n--) {
 		await expect(canvas).toHaveAttribute('data-phase', 'aiming', { timeout: 20_000 });
 		await page.mouse.move(ax, ay);
 		await page.mouse.down();
-		await page.mouse.move(ax - 20, ay - 60, { steps: 3 });
+		await page.mouse.move(ax + 60, ay - 60, { steps: 3 });
 		await page.mouse.up();
 		await expect(canvas).toHaveAttribute('data-junkbots', String(n - 1));
 	}

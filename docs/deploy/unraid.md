@@ -95,6 +95,24 @@ One-time setup after the first publish succeeds (pick one):
 
 Pin a build with `HUB_TAG=sha-<short>` in `.env` to avoid surprise upgrades.
 
+## Optional: HTTPS proxy (Caddy)
+
+`deploy/caddy/Dockerfile` builds Caddy with the Route 53 DNS-01 plugin and current Alpine security
+fixes. Publishing the hub image does not update the proxy: rebuild it on the tower whenever that file
+changes or a scan reports Alpine CVEs. Keep the `Caddyfile` and AWS credentials on the tower only.
+
+1. Copy `deploy/caddy/Dockerfile` over the one in `/mnt/user/appdata/home-hub/caddy/`. Compare them
+   first, and keep any extra plugins or steps the tower's copy has.
+2. If `compose.override.yaml` tags the image with a version (`home-hub-caddy:2.10.2`), change it to
+   match the new Caddy version.
+3. Rebuild without the cache, or the old `apk upgrade` layer is reused, then restart:
+
+```sh
+docker compose -p home-hub build --pull --no-cache caddy
+docker compose -p home-hub run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+docker compose -p home-hub up -d caddy
+```
+
 ## Troubleshooting
 
 - `EACCES` / "permission denied" on `/data`: the data folder is not owned by `PUID:PGID`. Re-run the `chown` above.

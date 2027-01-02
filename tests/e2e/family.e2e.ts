@@ -3,6 +3,10 @@ import { expectTappable } from './tap';
 import { signInAsAdult } from './adult';
 import { gotoHydrated } from './hydrated';
 
+// Page routes must see every request: a service worker that activates mid-test answers the
+// stubbed POST from the real server, so the 502 unreachable message never shows.
+test.use({ serviceWorkers: 'block' });
+
 test('add and edit a family member with tappable controls @J9.2', async ({ page }, info) => {
 	// Unique per project so the two orientations never collide on the shared database.
 	const name = `Test ${info.project.name}`;

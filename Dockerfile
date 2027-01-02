@@ -12,6 +12,11 @@ COPY . .
 RUN pnpm build && pnpm prune --prod
 
 FROM node:24-bookworm-slim AS runtime
+# The server runs as plain `node build`. Drop the bundled package managers: npm vendors its own
+# tar, glob, minimatch, semver and postcss-selector-parser, which our lockfile cannot patch.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+          /usr/local/bin/yarn /usr/local/bin/yarnpkg
 ENV NODE_ENV=production \
     PORT=3000 \
     HOST=0.0.0.0 \

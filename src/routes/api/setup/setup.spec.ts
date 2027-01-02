@@ -1,14 +1,22 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 type Handler = (event: never) => Promise<Response> | Response;
-let get: Handler, post: Handler;
-let state: typeof import('#lib/server/setup-state.js');
-let layoutLoad: (e: never) => unknown;
-let pageLoad: (e: never) => unknown;
-let settingsLoad: (e: never) => unknown;
+
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'hub-setup-api-'));
+process.env.HUB_SECRET_KEY = Buffer.alloc(32, 5).toString('base64');
+
+// Loaded here, not in beforeAll: on a busy machine the module graph can outlast the hook time limit.
+const route = await import('./+server.js');
+const get = route.GET as Handler;
+const post = route.POST as Handler;
+const state = await import('#lib/server/setup-state.js');
+const layoutLoad = (await import('../../(app)/+layout.server.js')).load as unknown as Handler;
+const pageLoad = (await import('../../setup/+page.server.js')).load as unknown as Handler;
+const settingsLoad = (await import('../../(app)/settings/+layout.server.js'))
+	.load as unknown as Handler;
 
 class FakeCookies {
 	jar = new Map<string, { value: string; opts: Record<string, unknown> }>();
@@ -45,25 +53,13 @@ const call = async (h: Handler, e: object) => {
 	}
 };
 
-beforeAll(async () => {
-	process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'hub-setup-api-'));
-	process.env.HUB_SECRET_KEY = Buffer.alloc(32, 5).toString('base64');
-	const route = await import('./+server.js');
-	get = route.GET as Handler;
-	post = route.POST as Handler;
-	state = await import('#lib/server/setup-state.js');
-	layoutLoad = (await import('../../(app)/+layout.server.js')).load as never;
-	pageLoad = (await import('../../setup/+page.server.js')).load as never;
-	settingsLoad = (await import('../../(app)/settings/+layout.server.js')).load as never;
-});
-
 const good = { name: 'Sam', color: 'member-1', avatar: '🦊', pin: '4817' };
 
 describe('setup flow', () => {
 	it('redirects app pages to /setup and lets /setup render while needed', async () => {
 		expect(state.hubNeedsSetup()).toBe(true);
-		expect((await call(layoutLoad as Handler, {})).status).toBe(303);
-		expect((await call(pageLoad as Handler, {})).status).toBe(200);
+		expect((await call(layoutLoad, {})).status).toBe(303);
+		expect((await call(pageLoad, {})).status).toBe(200);
 		const res = await call(get, {});
 		expect(await res.json()).toEqual({ needsSetup: true });
 	});
@@ -91,13 +87,13 @@ describe('setup flow', () => {
 
 	it('then app pages load, /setup redirects home, and settings need a session', async () => {
 		expect(state.hubNeedsSetup()).toBe(false);
-		expect((await call(layoutLoad as Handler, {})).status).toBe(200);
-		expect((await call(pageLoad as Handler, {})).status).toBe(303);
+		expect((await call(layoutLoad, {})).status).toBe(200);
+		expect((await call(pageLoad, {})).status).toBe(303);
 		const url = new URL('http://hub.test/settings/family?x=1');
-		const denied = await call(settingsLoad as Handler, { locals: { adult: null }, url });
+		const denied = await call(settingsLoad, { locals: { adult: null }, url });
 		expect(denied.status).toBe(303);
 		expect(await denied.text()).toBe('/unlock?next=%2Fsettings%2Ffamily%3Fx%3D1');
-		const ok = await call(settingsLoad as Handler, {
+		const ok = await call(settingsLoad, {
 			locals: { adult: { id: 'a', name: 'A' } },
 			url
 		});
